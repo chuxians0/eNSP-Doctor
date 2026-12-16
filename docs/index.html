@@ -107,6 +107,28 @@ td b{color:var(--ink)}
 .step p{color:var(--gray);font-size:15px}
 .step code{background:#f5f5f7;padding:1px 7px;border-radius:6px;font-size:13.5px}
 
+/* 安装包下载 */
+.dl-head{display:flex;gap:36px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:44px;text-align:center}
+.dl-head .qr img{width:168px;border-radius:16px;border:1px solid var(--line);
+  box-shadow:0 10px 32px rgba(0,0,0,.09);display:block}
+.dl-head .qr figcaption{margin-top:10px;font-size:13px;color:var(--gray);font-weight:600}
+.dl-head .code{font-size:16px;color:var(--gray);margin-top:14px}
+.dl-head .code b{color:var(--ink);background:#f5f5f7;padding:2px 12px;border-radius:8px;letter-spacing:.06em}
+.tag-must{background:rgba(29,185,84,.13);color:#128a3e}
+.tag-opt{background:#f0f0f3;color:var(--gray)}
+.dl-notes{margin:28px auto 0;max-width:860px;color:var(--gray);font-size:15.5px}
+.dl-notes li{margin:8px 0 8px 20px}
+.dl-notes b{color:var(--ink)}
+table.dl-table{min-width:0}
+table.dl-table th,table.dl-table td{white-space:nowrap}
+table.dl-table td:first-child,table.dl-table td:last-child{white-space:normal;word-break:break-all}
+@media(max-width:760px){
+  table.dl-table{font-size:13.5px}
+  table.dl-table th,table.dl-table td{padding:12px 10px}
+  table.dl-table td:first-child{width:36%}
+  table.dl-table td:last-child{width:34%}
+}
+
 /* 支持 */
 .support{text-align:center}
 .qrs{display:flex;gap:36px;justify-content:center;flex-wrap:wrap;margin-top:44px}
@@ -129,6 +151,7 @@ footer .flinks{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:18px;font-size
     <a href="#features">功能</a>
     <a href="#routes">双路线</a>
     <a href="#steps">使用步骤</a>
+    <a href="#downloads">安装包下载</a>
     <a href="#support">支持一下</a>
     <a class="keep" href="https://github.com/chuxians0/eNSP-Doctor">GitHub</a>
   </div>
@@ -248,6 +271,48 @@ footer .flinks{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:18px;font-size
   </div>
 </div></section>
 
+<section id="downloads"><div class="wrap">
+  <h2>安装包下载</h2>
+  <p class="lead">还没装 eNSP、或组件版本对不上？原版路线的标准组合安装包都在这个百度网盘里，
+    照清单下、按顺序装，装完打开 eNSP-Doctor 自查。</p>
+  <div class="dl-head">
+    <div>
+      <a class="btn btn-primary" href="https://pan.baidu.com/s/1yFaNZYeE5IARGsPz2vSmaw?pwd=wsqj">⬇ 打开百度网盘下载</a>
+      <p class="code">提取码 <b>wsqj</b></p>
+    </div>
+    <figure class="qr">
+      <img src="images/baidu-pan-qr.jpg" alt="百度网盘分享二维码">
+      <figcaption>手机扫码打开网盘</figcaption>
+    </figure>
+  </div>
+  <div class="tablewrap"><table class="dl-table">
+    <thead><tr><th>文件</th><th>大小</th><th>下不下</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><b>VirtualBox-5.2.44-139111-Win.exe</b></td><td>105 MB</td>
+        <td><span class="tag tag-must">必下</span></td><td>原版路线虚拟机，版本不能换</td></tr>
+      <tr><td><b>WinPcap_4_1_3.exe</b></td><td>894 KB</td>
+        <td><span class="tag tag-must">必下</span></td><td>抓包驱动真版</td></tr>
+      <tr><td><b>Wireshark-win64-2.6.6.exe</b></td><td>57 MB</td>
+        <td><span class="tag tag-must">必下</span></td><td>与 WinPcap 配套的抓包工具</td></tr>
+      <tr><td><b>eNSP_Setup.exe</b></td><td>542 MB</td>
+        <td><span class="tag tag-must">必下</span></td><td>eNSP 1.3.00.100 本体，最后装</td></tr>
+      <tr><td>windows11.0-kb5053656-….msu</td><td>773 MB</td>
+        <td><span class="tag tag-opt">按需</span></td>
+        <td>微软补丁，<b>仅 Windows 11 24H2 特定 build 适用</b>，新系统不要硬装，eNSP-Doctor 自查会判定要不要</td></tr>
+      <tr><td>GeekUninstaller1.5.10.161.exe</td><td>2.3 MB</td>
+        <td><span class="tag tag-opt">可选</span></td><td>卸载旧版组件用，装错版本时先卸干净</td></tr>
+      <tr><td>dgreadiness_v3.6.zip</td><td>32 KB</td>
+        <td><span class="tag tag-opt">可选</span></td><td>Device Guard 就绪检查工具，一般用不上</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="dl-notes">
+    <li><b>安装顺序：</b>先装三个插件（WinPcap → Wireshark → VirtualBox），<b>eNSP 最后装</b>；装完打开 eNSP-Doctor 点「开始自查」，一档再开 eNSP 放单台 AR 实测。</li>
+    <li><b>不要装 Npcap</b>，它会顶掉 WinPcap，原版路线抓包就废了。</li>
+    <li>走<b>垫片路线</b>（VirtualBox 7.2 + Npcap）的不要下这套老组合，版本矩阵见上方双路线对比。</li>
+    <li>网盘链接失效时，VirtualBox / Wireshark 去各自官网下载对应旧版本（5.2.44 / 2.6.6），不要下最新版凑数。</li>
+  </ul>
+</div></section>
+
 <section id="support" class="support"><div class="wrap">
   <h2>支持一下 ☕</h2>
   <p class="lead">这个工具帮你把 eNSP 救回来了的话，可以请作者喝杯咖啡，多少都是心意。
@@ -267,7 +332,7 @@ footer .flinks{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:18px;font-size
   </div>
   <p>本工具是社区开源项目，<b>非华为官方工具，与华为、eNSP 无任何隶属或授权关系</b>；
     eNSP、VirtualBox、Wireshark、WinPcap、Npcap 等名称与商标归各自权利人所有。
-    本项目不包含、不分发 eNSP 本体及上述软件安装包。</p>
+    本仓库不包含 eNSP 本体及上述软件安装包；安装包下载区为作者网盘分享，版权归各自权利人所有。</p>
   <p>本工具会修改系统设置（关闭 VBS / HVCI、创建或修改 Host-Only 网卡、改 eNSP 的 .vbox 绑定名等），
     关闭 VBS 会降低 Windows 安全防护。使用风险自担，建议先创建系统还原点并备份重要数据。</p>
   <p>eNSP-Doctor © 2026 · <a href="https://github.com/chuxians0/eNSP-Doctor/blob/main/LICENSE">MIT 许可证</a></p>
