@@ -48,6 +48,8 @@ internal sealed class MainForm : Form
     private bool _logExpanded;
     private bool _busy;
     private string? _lastReportHtml;
+    private List<CheckItem>? _lastChecks;
+    private Control? _matrixContent;
 
     public MainForm()
     {
@@ -260,6 +262,16 @@ internal sealed class MainForm : Form
         _tabMatrix.Selected = !check;
         _listPanel.Visible = check;
         _matrixPanel.Visible = !check;
+        if (!check) LayoutMatrixContent();
+    }
+
+    private void LayoutMatrixContent()
+    {
+        if (_matrixContent == null) return;
+        var w = Math.Max(600, _matrixPanel.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 4);
+        _matrixContent.Location = new Point(0, 0);
+        _matrixContent.Width = w;
+        _matrixPanel.AutoScrollMinSize = new Size(w, _matrixContent.Height);
     }
 
     private Control BuildContent()
@@ -278,7 +290,11 @@ internal sealed class MainForm : Form
         _matrixPanel.AutoScroll = true;
         _matrixPanel.BackColor = Color.White;
         _matrixPanel.Visible = false;
-        _matrixPanel.Controls.Add(BuildMatrixContent());
+        _matrixContent = BuildMatrixContent();
+        _matrixPanel.Controls.Add(_matrixContent);
+        // 路线页内容总高约 686px > 内容区可视高，必须靠 AutoScroll 滚动；
+        // 内容宽度随面板走、高度固定为行高总和，否则卡片被挤到下方看不见（v7.4.0 真机问题）
+        _matrixPanel.Resize += (_, _) => LayoutMatrixContent();
         _contentCard.Controls.Add(_matrixPanel);
         return _contentCard;
     }
@@ -289,7 +305,9 @@ internal sealed class MainForm : Form
     {
         var root = new TableLayoutPanel
         {
-            Dock = DockStyle.Top, ColumnCount = 1, RowCount = 3,
+            Dock = DockStyle.None, Anchor = AnchorStyles.Top | AnchorStyles.Left,
+            ColumnCount = 1, RowCount = 3, AutoSize = false,
+            Height = 64 + 392 + 210 + 20,
             BackColor = Color.White, Padding = new Padding(14, 10, 14, 10),
         };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
@@ -571,6 +589,7 @@ try
 {
 var (tier, checks) = ScriptRunner.LoadReport(json);
 SetTier(tier);
+_lastChecks = checks;
 FillList(checks);
 }
 catch (Exception ex) { AppendLog($"报告解析失败：{ex.Message}");}
@@ -611,6 +630,32 @@ return result;
 private async Task RunUnattendedAsync()
 {
 if (_busy || _runner.IsRunning) return;
+// 只修应该修的：已有自查结果且无阻断项时直接提示，不空跑；
+// 通过项不重跑不重装，警告项（Python 环境/蓝屏历史等）仅提示，不处理。
+if (_lastChecks != null)
+{
+var fixable = _lastChecks.Count(c =>
+c.Status is "AutoFix" or "NeedRestart" or "NeedInstall");
+if (fixable == 0)
+{
+var warns = _lastChecks.Where(c => c.Status == "Warn")
+.Select(c => c.Name).ToList();
+var manuals = _lastChecks.Count(c => c.Status == "Manual");
+AppendLog("一键修复：无可自动修的阻断项，无需修复（通过项不重跑，警告项仅提示、不处理）。");
+MessageBox.Show(
+"无需修复：自查没有可自动修的阻断项。\n\n" +
+"• 通过项不会重跑、不会重装\n" +
+(warns.Count > 0
+? $"• 警告项仅提示，不处理：{string.Join("、", warns)}\n"
+: "") +
+(manuals > 0
+? $"• 另有 {manuals} 项需手动，按自查列表里的办法处理\n"
+: "") +
+"\n直接开 eNSP 单台 AR 实测即可。",
+"无需修复", MessageBoxButtons.OK, MessageBoxIcon.Information);
+return;
+}
+}
 using var dialog = new UnattendedConfirmDialog(SelectedRoute());
 if (dialog.ShowDialog(this)!= DialogResult.OK) return;
 SetLogExpanded(true);
@@ -796,14 +841,15 @@ Padding = new Padding(26, 20, 26, 8),
 ForeColor = Color.FromArgb(28, 43, 51),
 Text =
 $"路线：{routeText}\n\n" +
-"点「开始无人值守修复」后全程不再弹窗，将自动执行：\n\n" +
+"点「开始无人值守修复」后全程不再弹窗。只修应该修的阻断项，通过项不重跑、不重装；" +
+"警告项（Python 环境、蓝屏历史等无影响的）仅提示，不处理。将自动执行：\n\n" +
 "• L1 自动修：Host-Only 网卡创建/IP 设回 192.168.56.1、*_Base 绑定名备份后改、残留进程清理\n" +
 "• L3 下载安装：缺失/版本不对的组件从官方直链下载并安装（装驱动可能短暂断网）\n" +
 "• L2 关 VBS（原版路线需要时）：备份后写入，并自动重启——60 秒倒计时，期间可运行 shutdown /a 取消；" +
 "重启会关闭当前所有程序，请先保存工作。重启后 WSL2/Docker/沙盒暂时不能用\n" +
 "• 重启登录后自动续跑完成剩余修复并生成报告（GUI 不会自动拉起，完成后重新打开本程序自查确认）\n\n" +
 "不会自动做的：L4 需手动项（BIOS 开虚拟化、幽灵网卡实例清理）跳过并在报告中列明，不假装修好；" +
-"蓝屏历史警告（原版老驱动已知风险）不自动处理、只在报告列明，不影响档位结论。\n\n" +
+"警告项仅提示，不处理（Python 环境、蓝屏历史等），不影响档位结论、只在报告列明。\n\n" +
 "每步都有备份可回滚：绑定名用 05 还原、VBS 用 03 回滚、软件可卸载+还原点。",
 };
 Controls.Add(body);
