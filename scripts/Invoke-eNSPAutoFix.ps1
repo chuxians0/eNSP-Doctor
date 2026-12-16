@@ -1,11 +1,12 @@
 ﻿<#
 .SYNOPSIS
-  eNSP 自查 + 自修复一键程序 v6.3.1（在修复包 v5 / 检测 v1.5 基础上；v6.3.1 新增 -GuiMode 行协议供 Windows GUI 调用，非 GuiMode 行为不变）
+  eNSP 自查 + 自修复一键程序 v6.4.0（v6.3.1 新增 -GuiMode 行协议；v6.4.0 新增 -Unattended 无人值守：确认点自动 YES、需重启自动重启续跑、L4 需手动项跳过并在报告列明；原有交互与 -Auto 行为不变）
 .DESCRIPTION
   先自查（复用 eNSP-Doctor.ps1 全项报告 + 本脚本的版本矩阵/分级判定），
   再按 L1 低风险自动修 / L2 需重启 / L3 需下载安装 / L4 需手动 分级修复。
   每级先展示将做什么、影响、回滚，用户确认后才动。
   -Auto 只跳过 L1 低风险确认；关 VBS、装软件、删幽灵实例永不静默。
+  -Unattended 无人值守（GUI 总确认一次后传入）：L1/L2/L3 确认点自动执行、L2 关 VBS 后自动重启（shutdown /r /t 60，可 shutdown /a 取消）并在重启登录后自动续跑；L4 需手动项（BIOS 虚拟化、幽灵实例、冒烟测试）跳过并在报告中列明，不假装修好。GuiMode+Unattended 时不输出 @@CONFIRM@@/@@RESTART@@ 等待应答。
   需重启时写状态文件 %ProgramData%\eNSP-Doctor\state.json 并注册登录续跑，
   重启登录后自动继续自查 + 剩余修复 + 验证，最后清除续跑项。
   默认不自动重启：只提示，或经用户明确确认后 shutdown /r /t 60（可 shutdown /a 取消）。
@@ -37,11 +38,12 @@ param(
     [switch]$Resume,
     [switch]$SkipDoctor,
     [switch]$GuiMode,
+    [switch]$Unattended,
     [switch]$SelfTest
 )
 
 $ErrorActionPreference = "Continue"
-$script:Version = "6.3.1"
+$script:Version = "6.4.0"
 $script:ToolDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $script:ToolDir) { $script:ToolDir = (Get-Location).Path }
 $script:StateDir = Join-Path $env:ProgramData "eNSP-Doctor"
@@ -167,9 +169,13 @@ function Get-FixLevel {
     }
 }
 
-# 确认策略（纯函数）：-Auto 只跳过 L1；L2/L3/L4 永不静默
+# 确认策略（纯函数）：-Auto 只跳过 L1；-Unattended 时 L1/L2/L3 自动执行、L4 跳过（需手动，不假装修好）
 function Test-ConfirmPolicy {
-    param([string]$Level, [bool]$AutoMode)
+    param([string]$Level, [bool]$AutoMode, [bool]$UnattendedMode = $false)
+    if ($UnattendedMode) {
+        if ($Level -eq "L4") { return "SkipManual" }
+        return "SkipConfirm"
+    }
     if ($AutoMode -and $Level -eq "L1") { return "SkipConfirm" }
     return "MustConfirm"
 }
@@ -349,6 +355,11 @@ function Invoke-SelfTest {
     Assert-True "确认 -Auto 不跳 L3 装软件" ((Test-ConfirmPolicy "L3" $true) -eq "MustConfirm")
     Assert-True "确认 -Auto 不跳 L4 删幽灵" ((Test-ConfirmPolicy "L4" $true) -eq "MustConfirm")
     Assert-True "确认 非Auto L1 也确认" ((Test-ConfirmPolicy "L1" $false) -eq "MustConfirm")
+    Assert-True "无人值守 L1 自动执行" ((Test-ConfirmPolicy "L1" $false $true) -eq "SkipConfirm")
+    Assert-True "无人值守 L2 关VBS 自动执行" ((Test-ConfirmPolicy "L2" $false $true) -eq "SkipConfirm")
+    Assert-True "无人值守 L3 装软件自动执行" ((Test-ConfirmPolicy "L3" $false $true) -eq "SkipConfirm")
+    Assert-True "无人值守 L4 需手动跳过" ((Test-ConfirmPolicy "L4" $false $true) -eq "SkipManual")
+    Assert-True "无人值守不改变 Auto 语义" ((Test-ConfirmPolicy "L2" $true $false) -eq "MustConfirm")
     # 状态续跑
     $st = New-StateObject "Original" @("vbs")
     Assert-True "状态 新建待重启" ($st.PendingReboot -eq $true -and $st.Route -eq "Original")
@@ -428,9 +439,15 @@ function Confirm-Step {
     Write-Log " 将做什么：$What"
     Write-Log " 影响：$Impact"
     Write-Log " 回滚：$Rollback"
-    if ((Test-ConfirmPolicy $Level ([bool]$Auto)) -eq "SkipConfirm") {
-        Write-Log " （-Auto 模式：L1 低风险，跳过确认直接执行）" "Yellow"
+    $policy = Test-ConfirmPolicy $Level ([bool]$Auto) ([bool]$Unattended)
+    if ($policy -eq "SkipConfirm") {
+        if ($Unattended) { Write-Log " （无人值守：已总确认，自动执行）" "Yellow" }
+        else { Write-Log " （-Auto 模式：L1 低风险，跳过确认直接执行）" "Yellow" }
         return $true
+    }
+    if ($policy -eq "SkipManual") {
+        Write-Log " （无人值守：L4 需手动项跳过，未修好，已在报告中列明）" "Yellow"
+        return $false
     }
     if ($GuiMode) {
         Write-GuiMarker (Format-GuiMarker "CONFIRM" ([ordered]@{ level = $Level; title = $Title; what = $What; impact = $Impact; rollback = $Rollback }))
@@ -503,9 +520,10 @@ function Register-Resume {
     } catch { }
     $scriptPath = Join-Path $toolCopy "Invoke-eNSPAutoFix.ps1"
     if (-not (Test-Path $scriptPath)) { $scriptPath = Join-Path $script:ToolDir "Invoke-eNSPAutoFix.ps1" }
-    $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`" -Resume"
+    $resumeArgs = if ($Unattended) { "-Resume -Unattended" } else { "-Resume" }
+    $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`" $resumeArgs"
     try {
-        $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`" -Resume"
+        $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`" $resumeArgs"
         $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
         $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -RunLevel Highest
         Register-ScheduledTask -TaskName "eNSP-Doctor-Resume" -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
@@ -984,6 +1002,11 @@ function Invoke-L2Fix {
     Write-Log ""
     Write-Log "==== 必须重启 ====" "Magenta"
     Write-Log "关 VBS 已写入，但整机重启后才生效。重启登录后本程序会自动续跑：重查 VBS 是否已关、做剩余修复、验证。选稍后重启也可以，状态已保留，下次运行自动续。"
+    if ($Unattended) {
+        Write-Log "无人值守：60 秒后自动重启（取消请在 60 秒内运行 shutdown /a）。重启登录后自动续跑完成剩余修复。" "Magenta"
+        & shutdown /r /t 60 /c "eNSP 自查自修复（无人值守）：关 VBS 后重启，登录后自动续跑。取消: shutdown /a"
+        return $true
+    }
     if ($GuiMode) {
         Write-GuiMarker (Format-GuiMarker "RESTART" ([ordered]@{
             title = "必须重启：关 VBS 已写入"
@@ -1007,6 +1030,10 @@ function Invoke-L2Fix {
 # ================================================================ L4 需手动
 function Show-L4Guidance {
     param($Checks)
+    if ($Unattended -and @($Checks | Where-Object { $_.Status -eq "Manual" }).Count -gt 0) {
+        Write-Log ""
+        Write-Log "==== 无人值守跳过的 L4 需手动项（未修好，需按下面步骤手动处理，报告中已列明）====" "Yellow"
+    }
     foreach ($c in @($Checks | Where-Object { $_.Status -eq "Manual" })) {
         Write-Log ""
         Write-Log "---- [L4 需手动] $($c.Name) ----" "Red"
@@ -1105,7 +1132,7 @@ if ($Route -eq "Auto") {
     if ($detected -ne "Unknown") {
         $Route = $detected
         Write-Log "路线自动判定：$Route（按已装 VirtualBox 版本）。可用 -Route Original/Shim 强制切换。"
-    } elseif ($GuiMode -or [Console]::IsInputRedirected -or $Auto) {
+    } elseif ($GuiMode -or [Console]::IsInputRedirected -or $Auto -or $Unattended) {
         $Route = "Original"
         if ($GuiMode) { Write-Log "GuiMode：路线未判定，不询问，默认 Original 原版路线（VirtualBox 5.2.44 组合）；GUI 可显式传 -Route Original/Shim。" "Yellow" }
         else { Write-Log "路线无法自动判定，默认原版路线（VirtualBox 5.2.44 组合）。想走新版垫片路线用 -Route Shim。" "Yellow" }
