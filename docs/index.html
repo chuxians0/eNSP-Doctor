@@ -14,6 +14,8 @@
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth}
+/* 锚点跳转时给 sticky 顶栏留位，不遮挡板块标题 */
+section[id]{scroll-margin-top:72px}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Microsoft YaHei",sans-serif;
   background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.6}
 a{color:var(--blue);text-decoration:none}
@@ -213,6 +215,43 @@ footer{margin-top:96px;background:linear-gradient(160deg,#0b1e33,#0a2e4a 55%,#07
   footer{padding-top:40px}
   .footer-top{flex-direction:column;gap:22px}
   .footer-links{padding-top:0}
+}
+
+/* 板块入场：进入视口淡入上移（JS 加 .reveal，无 JS 时内容照常显示） */
+.reveal{opacity:0;transform:translateY(26px);
+  transition:opacity .7s cubic-bezier(.22,.61,.36,1),transform .7s cubic-bezier(.22,.61,.36,1)}
+.reveal.in{opacity:1;transform:none}
+
+/* 回到顶层按钮：右下角圆形毛玻璃，滚过一屏才出现 */
+#backTop{position:fixed;z-index:20;
+  right:calc(24px + env(safe-area-inset-right,0px));
+  bottom:calc(24px + env(safe-area-inset-bottom,0px));
+  width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.55);
+  background:linear-gradient(145deg,rgba(10,132,255,.88),rgba(0,166,166,.88));
+  backdrop-filter:saturate(180%) blur(14px);-webkit-backdrop-filter:saturate(180%) blur(14px);
+  box-shadow:0 10px 28px rgba(0,80,160,.32),0 2px 8px rgba(0,0,0,.14);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  opacity:0;transform:translateY(16px);pointer-events:none;
+  transition:opacity .35s ease,transform .35s cubic-bezier(.22,.61,.36,1),box-shadow .25s ease}
+#backTop.show{opacity:1;transform:translateY(0);pointer-events:auto}
+#backTop.show:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(0,80,160,.38),0 3px 10px rgba(0,0,0,.16)}
+#backTop:active{transform:translateY(0) scale(.96)}
+#backTop:focus-visible{outline:3px solid rgba(0,113,227,.45);outline-offset:3px}
+#backTop svg{width:22px;height:22px;display:block}
+@media(max-width:640px){
+  #backTop{width:46px;height:46px;
+    right:calc(16px + env(safe-area-inset-right,0px));
+    bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  #backTop svg{width:20px;height:20px}
+}
+
+/* 尊重系统减动效：关平滑滚动与入场动画 */
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .reveal{opacity:1;transform:none;transition:none}
+  #backTop{transition:none;transform:none}
+  #backTop.show:hover{transform:none}
+  .btn{transition:none}
 }
 </style>
 </head>
@@ -469,6 +508,43 @@ footer{margin-top:96px;background:linear-gradient(160deg,#0b1e33,#0a2e4a 55%,#07
     完整免责见 <a href="https://github.com/chuxians0/eNSP-Doctor#%E5%85%8D%E8%B4%A3%E5%A3%B0%E6%98%8E">README</a>。</p>
   <div class="footer-bottom">eNSP-Doctor © 2026 · <a href="https://github.com/chuxians0/eNSP-Doctor/blob/main/LICENSE">MIT 许可证</a></div>
 </div></footer>
+
+<button id="backTop" type="button" aria-label="回到顶部" title="回到顶部">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 14.5 12 7.5l7 7"/></svg>
+</button>
+
+<script>
+(function(){
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* 回到顶层：滚过一屏淡入上滑出现，接近顶部淡出 */
+  var btn = document.getElementById('backTop');
+  var ticking = false;
+  function updateBtn(){
+    ticking = false;
+    btn.classList.toggle('show', window.scrollY > window.innerHeight);
+  }
+  window.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(updateBtn); }
+  }, {passive:true});
+  window.addEventListener('resize', updateBtn, {passive:true});
+  updateBtn();
+  btn.addEventListener('click', function(){
+    window.scrollTo({top:0, behavior: reduced ? 'auto' : 'smooth'});
+  });
+
+  /* 板块入场：进入视口淡入上移，只播一次；减动效或不支持时直接显示 */
+  /* 动画加在内层容器上，避免位移影响锚点落点 */
+  var blocks = document.querySelectorAll('section > .wrap, footer > .wrap');
+  if(reduced || !('IntersectionObserver' in window)) return;
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
+    });
+  }, {threshold:0.06, rootMargin:'0px 0px -40px 0px'});
+  blocks.forEach(function(el){ el.classList.add('reveal'); io.observe(el); });
+})();
+</script>
 
 </body>
 </html>
