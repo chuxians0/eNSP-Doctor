@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0}body{font-family:"Noto Sans CJK SC",sans-serif;background:#f4f6f8;color:#17222b;padding:36px 40px;width:1280px}
+h1{font-size:30px} .sub{color:#5b6b78;margin:8px 0 26px;font-size:16px}.sub b{color:#0b7a6e}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.card{background:#fff;border-radius:20px;padding:24px;box-shadow:0 4px 20px rgba(20,40,60,.07)}
+.name{font-size:19px;font-weight:700}.desc{color:#687885;font-size:14px;margin:4px 0 18px}
+.row{display:flex;align-items:flex-end;gap:26px}
+.big{width:128px;height:128px}.sizes{display:flex;align-items:flex-end;gap:16px;padding-bottom:6px}
+.sz{text-align:center;color:#8a99a6;font-size:11px}.sz svg{display:block;margin:0 auto 5px}
+.tab{margin-top:20px;background:#dee3e8;border-radius:12px 12px 0 0;padding:9px 10px 0;display:flex}
+.tabin{background:#fff;border-radius:9px 9px 0 0;padding:8px 12px;display:flex;align-items:center;gap:8px;font-size:13.5px;color:#333;max-width:340px}
+.tabin svg{width:16px;height:16px;flex:none}.x{color:#9aa7b1;margin-left:6px}
+.addr{background:#fff;border-radius:0 0 12px 12px;padding:7px 14px;color:#7c8b97;font-size:12.5px;border-top:1px solid #eef1f4}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0ea5e9"/><stop offset="1" stop-color="#10b981"/></linearGradient>
+<linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f766e"/><stop offset="1" stop-color="#0284c7"/></linearGradient>
+
+<symbol id="i1" viewBox="0 0 128 128">
+<rect width="128" height="128" rx="30" fill="url(#g1)"/>
+<path d="M64 20 L96 31 V60 C96 84 82 99 64 108 C46 99 32 84 32 60 V31 Z" fill="#fff" opacity=".96"/>
+<path d="M47 63 L59 75 L82 49" fill="none" stroke="#0b9d7e" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol>
+
+<symbol id="i2" viewBox="0 0 128 128">
+<rect width="128" height="128" rx="30" fill="#0b2545"/>
+<circle cx="64" cy="60" r="34" fill="none" stroke="#38bdf8" stroke-width="6"/>
+<path d="M64 40 V80 M44 60 H84" stroke="#fff" stroke-width="13" stroke-linecap="round"/>
+<path d="M22 106 H44 L52 94 L62 114 L70 106 H106" fill="none" stroke="#2dd4bf" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol>
+
+<symbol id="i3" viewBox="0 0 128 128">
+<rect width="128" height="128" rx="30" fill="#eef6fb"/>
+<g fill="none" stroke="#0284c7" stroke-width="6" stroke-linecap="round">
+<path d="M38 40 L64 64 L92 36 M38 40 L42 84 L64 64 M64 64 L90 86 M42 84 L90 86"/></g>
+<circle cx="38" cy="40" r="11" fill="#0ea5e9"/><circle cx="92" cy="36" r="11" fill="#10b981"/>
+<circle cx="42" cy="84" r="11" fill="#f59e0b"/><circle cx="64" cy="64" r="12" fill="#0b2545"/>
+<circle cx="90" cy="86" r="11" fill="#0284c7"/>
+<circle cx="98" cy="98" r="24" fill="#f97316" stroke="#fff" stroke-width="5"/>
+<g stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"><path d="M92 104 L106 90"/><path d="M103 82 a8 8 0 1 0 9 9"/></g>
+</symbol>
+
+<symbol id="i4" viewBox="0 0 128 128">
+<rect width="128" height="128" rx="30" fill="url(#g4)"/>
+<path d="M34 28 H58 C82 28 96 43 96 64 C96 85 82 100 58 100 H34 Z M50 44 V84 H58 C72 84 80 76 80 64 C80 52 72 44 58 44 Z" fill="#fff" fill-rule="evenodd"/>
+<g fill="none" stroke="#fbbf24" stroke-width="7" stroke-linecap="round">
+<path d="M84 30 a26 26 0 0 1 14 14"/><path d="M84 16 a42 42 0 0 1 28 28"/></g>
+<circle cx="82" cy="46" r="6" fill="#fbbf24"/>
+</symbol>
+</defs></svg>
+
+<h1>eNSP-Doctor 新图标 · 4 个方案</h1>
+<p class="sub">浏览器标签标题同步改短：<b>eNSP-Doctor · 报错40修复</b>（原「eNSP-Doctor — Windows 更新后 eNSP AR 报错 40 自查自修复」太长）。每方案含大图、48/32/16px 小图和标签模拟，16px 还认得出才算过关。</p>
+<div class="grid" id="grid"></div>
+<script>
+const opts=[
+["i1","方案 1 · 盾牌对勾","蓝绿渐变圆角 + 白色盾牌对勾，安全/修复感最直接"],
+["i2","方案 2 · 医疗十字","深蓝底 + 十字 + 心电线，Doctor 味最足"],
+["i3","方案 3 · 网络拓扑 + 扳手","节点连线是网络人的语言，橙色扳手角标表修复"],
+["i4","方案 4 · 字母 D + 信号波","极简 D 字 + 黄色信号弧，小尺寸最醒目"]];
+document.getElementById("grid").innerHTML=opts.map(([id,name,desc])=>`
+<div class="card"><div class="name">${name}</div><div class="desc">${desc}</div>
+<div class="row"><svg class="big"><use href="#${id}"/></svg>
+<div class="sizes">${[48,32,16].map(s=>`<div class="sz"><svg width="${s}" height="${s}"><use href="#${id}"/></svg>${s}px</div>`).join("")}</div></div>
+<div class="tab"><div class="tabin"><svg><use href="#${id}"/></svg>eNSP-Doctor · 报错40修复<span class="x">✕</span></div></div>
+<div class="addr">🔒 chuxians0.github.io/eNSP-Doctor</div></div>`).join("");
+</script></body></html>
