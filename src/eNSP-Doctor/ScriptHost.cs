@@ -9,7 +9,7 @@ namespace EnspDoctor;
 internal static class ScriptHost
 {
     public static string Version =>
-        Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "7.3.0";
+        Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "7.4.0";
 
     /// <summary>%ProgramData%\eNSP-Doctor\scripts</summary>
     public static string ScriptsDir => Path.Combine(
