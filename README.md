@@ -2,7 +2,7 @@
 
 > eNSP 在新版 Windows 11 上启动设备报**错误 40**？先自查、再分级自修复：能自动修的自动修，需重启的明确告知并在重启后自动续跑，版本不对的给出目标版本与官方下载，修不了的给出图文式手动步骤。
 >
-> v7.0 把已真机验证的 v6.3 自查自修复脚本封装为 **C# WinForms / .NET 8 单文件 EXE**：GUI 内嵌 PowerShell 脚本资源，运行时释放到 `%ProgramData%\eNSP-Doctor\scripts\`，通过 `-GuiMode` 行协议与脚本交互。也可以不用 GUI，直接跑 `scripts/` 里的 bat / ps1。
+> v7.1 按确认参考图重做 GUI 界面（卡片式状态列表、路线胶囊切换、日志抽屉），并把「一键修复」改为**无人值守**：只弹一次总确认，之后全程自动执行（含自动重启续跑）。v7.0 把已真机验证的 v6.3 自查自修复脚本封装为 **C# WinForms / .NET 8 单文件 EXE**：GUI 内嵌 PowerShell 脚本资源，运行时释放到 `%ProgramData%\eNSP-Doctor\scripts\`，通过 `-GuiMode` 行协议与脚本交互。也可以不用 GUI，直接跑 `scripts/` 里的 bat / ps1。
 
 ![eNSP-Doctor 界面截图](docs/screenshot.png)
 
@@ -51,7 +51,7 @@ ensp-vbox-shim 是第三方开源 COM 垫片：放一个 `VBox52.dll` 垫片对 
 1. 下载 Release 里的单文件 EXE，放到英文路径（例如 `D:\eNSP-Doctor\`）。
 2. 双击运行（会请求管理员权限：自查中的部分系统信息与全部修复都需要提权）。
 3. 先点自查，看逐项状态表与三档结论；一档可直接用就不用修。
-4. 需要修复时按 L1 → L3 → L2 → L4 逐级确认执行；涉及重启（L2）时会明确告知，重启后登录自动续跑。
+4. 需要修复时点「一键修复」：只弹一次总确认框（列出将自动执行的 L1/L3/L2 事项、自动重启与续跑、回滚方式），点「开始无人值守修复」后全程不再弹窗；需重启时 60 秒倒计时自动重启（`shutdown /a` 可取消），重启登录后自动续跑完成剩余修复并生成报告（GUI 不自动拉起，完成后重新打开自查确认）；L4 需手动项跳过并在报告中列明。
 5. 修完自动复查。**最终以开 eNSP 放单台 AR2220 进命令行（出现 `<Huawei>` 提示符、`display version` 有输出）+ 两台互联 ping 为准。**
 
 GUI 首次运行会把内嵌脚本释放到 `%ProgramData%\eNSP-Doctor\scripts\`，报告、日志、备份与状态文件也都写在 `%ProgramData%\eNSP-Doctor\` 下（`reports\`、`logs\`、`backup-*\`、`state.json`），不污染 EXE 所在目录。
@@ -65,7 +65,7 @@ GUI 首次运行会把内嵌脚本释放到 `%ProgramData%\eNSP-Doctor\scripts\`
 3. 只想看不修：`Invoke-eNSPAutoFix.ps1 -CheckOnly`；只跑只读检测：`Run-eNSP-Doctor.bat`；验证脚本逻辑：`Run-SelfTest.bat`（纯函数断言，不碰本机）。
 4. 分步手动：`01-备份现状` → `02-关闭VBS修复` → 手动重启 → `04-修复HostOnly网卡` → 重跑检测 → 单台 AR 验证；回滚用 `03-回滚恢复VBS`（后重启）与 `05-还原Base绑定名`。顺序不要跳步，细节见 `scripts/README-修复步骤.md`。
 
-脚本参数：`-Route Original|Shim|Auto`（默认按已装 VirtualBox 自动判定）、`-Auto`（只跳过 L1 低风险确认；关 VBS、装软件、删幽灵实例永不静默）、`-EnspPath`、`-SkipDoctor`。
+脚本参数：`-Route Original|Shim|Auto`（默认按已装 VirtualBox 自动判定）、`-Auto`（只跳过 L1 低风险确认；关 VBS、装软件、删幽灵实例永不静默）、`-Unattended`（无人值守：L1/L2/L3 确认点自动执行、需重启自动重启续跑、L4 跳过并在报告列明；GUI 总确认一次后传入）、`-EnspPath`、`-SkipDoctor`。
 
 ### 常见坑（真机实锤）
 
@@ -96,7 +96,7 @@ dotnet publish src/eNSP-Doctor -c Release -r win-x64 --self-contained -p:Publish
 
 **未真机验证**
 
-- **v7.0 GUI 本身**：GUI 交互、提权流程、脚本释放与 `-GuiMode` 行协议的实际表现、L2 重启续跑在 GUI 下的表现，均未经真机验证；GUI 封装的是已验证的 v6.3 脚本，但封装层不等于已验证。
+- **v7.1 GUI 本身**：GUI 交互、提权流程、脚本释放与 `-GuiMode` 行协议的实际表现、L2 重启续跑在 GUI 下的表现，均未经真机验证；GUI 封装的是已验证的 v6.3 脚本，但封装层不等于已验证。
 - L2 重启续跑的完整链路（计划任务登录续跑）在脚本形态下也未真机完整跑通；真机走通的是分步手动路线（关 VBS + 改绑定名）。
 - L3 下载安装（含静默参数实际效果）、垫片路线、新版 Wireshark / Npcap 抓包、冒烟测试直接启动 AR_Base 对快照的影响，均未经真机验证。
 - Windows 11 26H2（26340 线）上原版组合**无官方支持**；能在上述一台机器上跑通不保证所有机器（驱动、组策略、杀毒、硬件差异都可能影响结果）。公司策略可能把 VBS 重新打开。
