@@ -166,10 +166,10 @@ footer .flinks{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:18px;font-size
     <a class="btn btn-primary" href="https://github.com/chuxians0/eNSP-Doctor/releases/latest">⬇ 下载最新版 EXE</a>
     <a class="btn btn-ghost" href="https://github.com/chuxians0/eNSP-Doctor">在 GitHub 查看源码</a>
   </div>
-  <p class="meta">单文件自包含，无需预装 .NET · 当前版本 v7.3.0 · MIT 许可证</p>
+  <p class="meta">单文件自包含，无需预装 .NET · 当前版本 v7.4.0 · MIT 许可证</p>
   <div class="shot">
     <img src="images/main-ui.png" alt="eNSP-Doctor 主界面：一档可直接用、通过/警告/阻断/未知统计、逐项自查列表">
-    <p class="caption">主界面示意（v7.3.0 布局）：一档结论、统计盒、逐项自查列表、原版 / 垫片路线切换</p>
+    <p class="caption">主界面示意（v7.4.0 布局）：一档结论、统计盒、逐项自查列表、原版 / 垫片路线切换</p>
   </div>
 </div></header>
 
@@ -309,8 +309,23 @@ footer .flinks{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:18px;font-size
     <li><b>安装顺序：</b>先装三个插件（WinPcap → Wireshark → VirtualBox），<b>eNSP 最后装</b>；装完打开 eNSP-Doctor 点「开始自查」，一档再开 eNSP 放单台 AR 实测。</li>
     <li><b>不要装 Npcap</b>，它会顶掉 WinPcap，原版路线抓包就废了。</li>
     <li>走<b>垫片路线</b>（VirtualBox 7.2 + Npcap）的不要下这套老组合，版本矩阵见上方双路线对比。</li>
+    <li>装 WinPcap 若提示已装更新版本，先跑 eNSP-Doctor 自查+一键修复（自动改名冲突 packet.dll）再重装；装 VirtualBox 弹 Python/win32api 错可忽略。</li>
     <li>网盘链接失效时，VirtualBox / Wireshark 去各自官网下载对应旧版本（5.2.44 / 2.6.6），不要下最新版凑数。</li>
   </ul>
+</div></section>
+
+
+<section id="faq"><div class="wrap">
+  <h2>安装期常见报错</h2>
+  <h3>装 VirtualBox 弹 Python Core / win32api 错误？</h3>
+  <p>装了 Python 但没 pywin32 时，VirtualBox 的 Python 绑定组件找不到 win32api 就会弹这个错，
+    <b>不影响 VirtualBox 与 eNSP 运行</b>，手动装点确定/忽略装完即可。本软件静默安装已用
+    ADDLOCAL 排除 VBoxPython 组件，不会弹；自查「Python 环境」项也会提前警告。</p>
+  <h3>装 WinPcap 提示已装更新版本、装不上？eNSP 也提示未装 WinPcap？</h3>
+  <p>多半装过 Npcap（WinPcap 兼容模式）：SysWOW64\packet.dll 是 Npcap 的（内部版本如 5.1.60.1129），
+    WinPcap 4.1.3 安装器误判已装更新版而中止。<b>eNSP-Doctor 自查「WinPcap 安装冲突」会检出，
+    一键修复自动把冲突 DLL 改名备份为 .old-时间戳</b>（可改回原名还原），之后重装 WinPcap、再装 eNSP。
+    报 npf.sys 写文件错误是驱动被占用：关 Wireshark/eNSP、重启后以管理员重装。</p>
 </div></section>
 
 <section id="support" class="support"><div class="wrap">
