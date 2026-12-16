@@ -153,6 +153,8 @@ dotnet publish src/eNSP-Doctor -c Release -r win-x64 --self-contained -p:Publish
 
 这个工具帮你把 eNSP 救回来了的话，可以请作者喝杯咖啡，多少都是心意。点个 Star ⭐ 也是很大的支持。
 
+> ⚠️ **防骗提示：**本产品**完全开源、完全免费**，官网与 GitHub 是唯一发布渠道。若有人向你收取费用售卖本工具，**一律都是骗子，不可靠**，请勿付款。当然，如果你愿意，也可以自愿给我赞助一个鸡腿 🍗！
+
 <p align="center">
   <img src="docs/images/wechat-pay.jpg" alt="微信支付" width="260">
   &nbsp;&nbsp;&nbsp;
