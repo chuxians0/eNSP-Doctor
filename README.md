@@ -43,6 +43,25 @@ eNSP 已多年停更，Windows 11 每次大更新都可能让它启动不了设�
 
 不想用 GUI 也可以跑脚本版：`scripts\eNSP自查自修复.bat`（与 GUI 内嵌同一套逻辑），参数 `-Route Original|Shim|Auto`、`-CheckOnly`、`-Unattended` 等见 `scripts/README-修复步骤.md`。报告、日志、备份写在 `%ProgramData%\eNSP-Doctor\` 下。
 
+## 安装包下载
+
+还没装 eNSP、或组件版本对不上？原版路线的标准组合安装包在百度网盘：**[打开网盘](https://pan.baidu.com/s/1yFaNZYeE5IARGsPz2vSmaw?pwd=wsqj)**，提取码 `wsqj`（手机扫码见官网 [安装包下载](https://chuxians0.github.io/eNSP-Doctor/#downloads) 板块）。
+
+| 文件 | 大小 | 下不下 | 说明 |
+| --- | --- | --- | --- |
+| VirtualBox-5.2.44-139111-Win.exe | 105 MB | **必下** | 原版路线虚拟机，版本不能换 |
+| WinPcap_4_1_3.exe | 894 KB | **必下** | 抓包驱动真版 |
+| Wireshark-win64-2.6.6.exe | 57 MB | **必下** | 与 WinPcap 配套的抓包工具 |
+| eNSP_Setup.exe | 542 MB | **必下** | eNSP 1.3.00.100 本体，最后装 |
+| windows11.0-kb5053656-….msu | 773 MB | 按需 | 微软补丁，**仅 Windows 11 24H2 特定 build 适用**，新系统不要硬装，自查会判定要不要 |
+| GeekUninstaller1.5.10.161.exe | 2.3 MB | 可选 | 卸载旧版组件用，装错版本时先卸干净 |
+| dgreadiness_v3.6.zip | 32 KB | 可选 | Device Guard 就绪检查工具，一般用不上 |
+
+- **安装顺序**：先装三个插件（WinPcap → Wireshark → VirtualBox），**eNSP 最后装**；装完打开 eNSP-Doctor 点「开始自查」，一档再开 eNSP 放单台 AR 实测。
+- **不要装 Npcap**，它会顶掉 WinPcap，原版路线抓包就废了。
+- 走**垫片路线**（VirtualBox 7.2 + Npcap）的不要下这套老组合，版本矩阵见下方双路线对比。
+- 网盘链接失效时，VirtualBox / Wireshark 去各自官网下载对应旧版本（5.2.44 / 2.6.6），不要下最新版凑数。
+
 ## 两条路线对比
 
 原版 eNSP 用按版本锁死的 DLL（`tools\VBox52.dll` 等，最高到 VirtualBox 5.2）控制虚拟机，VirtualBox 6/7 接口已变、原版直接报不支持。所以只有两条路，**组件不要混装**，新版组件不是原版直接支持：
