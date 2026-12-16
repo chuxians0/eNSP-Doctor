@@ -5,13 +5,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-blue.svg)](#快速开始)
 [![.NET](https://img.shields.io/badge/.NET-8.0-purple.svg)](#构建方法)
-[![Version](https://img.shields.io/badge/Version-v7.3.0-orange.svg)](#已验证--未验证如实)
+[![Version](https://img.shields.io/badge/Version-v7.4.0-orange.svg)](#已验证--未验证如实)
 
 eNSP 已多年停更，Windows 11 每次大更新都可能让它启动不了设备（AR 报错误 40 最常见）。eNSP-Doctor 把排查经验做成一个程序：**逐项自查**你的电脑卡在哪一步，给出三档结论；能自动修的**一键无人值守修复**，需重启的明确告知并在重启后自动续跑，修不了的给出明确的手动步骤。不用再翻论坛逐个试。
 
 ![eNSP-Doctor 主界面](docs/images/main-ui.png)
 
-*主界面示意（v7.3.0 布局）：一档结论、通过/警告/阻断/未知统计、逐项自查列表、原版/垫片路线切换。*
+*主界面示意（v7.4.0 布局）：一档结论、通过/警告/阻断/未知统计、逐项自查列表、原版/垫片路线切换。*
 
 ## 实测效果
 
@@ -60,6 +60,7 @@ eNSP 已多年停更，Windows 11 每次大更新都可能让它启动不了设�
 - **安装顺序**：先装三个插件（WinPcap → Wireshark → VirtualBox），**eNSP 最后装**；装完打开 eNSP-Doctor 点「开始自查」，一档再开 eNSP 放单台 AR 实测。
 - **不要装 Npcap**，它会顶掉 WinPcap，原版路线抓包就废了。
 - 走**垫片路线**（VirtualBox 7.2 + Npcap）的不要下这套老组合，版本矩阵见下方双路线对比。
+- 装 WinPcap 若提示已装更新版本，先跑 eNSP-Doctor 自查+一键修复（L1 自动改名冲突 packet.dll）再重装；装 VirtualBox 弹 Python/win32api 错可忽略。
 - 网盘链接失效时，VirtualBox / Wireshark 去各自官网下载对应旧版本（5.2.44 / 2.6.6），不要下最新版凑数。
 
 ## 两条路线对比
@@ -90,6 +91,8 @@ eNSP 已多年停更，Windows 11 每次大更新都可能让它启动不了设�
 - **改完设置没重启就试**：关 VBS 的改动重启前不生效，`msinfo32` 里「基于虚拟化的安全性」仍是「正在运行」时 AR 照样错误 40。
 - **Host-Only 网卡名带 `#2` 后缀**：eNSP 的 `*_Base` 硬编码引用无后缀名，VirtualBox 认的是驱动实例名（InterfaceDescription），**改 Windows 连接名无效**；删掉重建还是 `#2` 多半是幽灵设备实例占着无后缀名。L1 修复是备份后把各 `.vbox` 绑定名改成实际后缀名并把 IP 设回 `192.168.56.1/24`（可逆）；根治是 L4 逐个清幽灵实例。
 - **24H2 的 KB5053656 不要往新 build 硬装**：该补丁只适用于 26100 线，26H2（26340 线）不适用。
+- **WinPcap 提示已装更新版本**：Npcap 的 packet.dll 冒充，见 FAQ；软件 L1 可自动改名备份冲突 DLL。
+- **VirtualBox Python Core/win32api 报错**：无 pywin32 时的绑定组件报错，可忽略；软件静默安装已跳过该组件。
 - **VBoxSVC 常驻不是残留**：它是 VirtualBox 正常后台服务，关 eNSP 后单独存在无害，不要结束它。
 
 ## FAQ
@@ -109,6 +112,12 @@ eNSP 已多年停更，Windows 11 每次大更新都可能让它启动不了设�
 **自查一档了，AR 还是起不来？**
 静态自查无阻断不等于实测通过。开 eNSP 单台 AR 看报错，把 `%ProgramData%\eNSP-Doctor\` 里的报告和日志、以及 eNSP 的 `vboxserver\log\VBoxManage.log` 留好，到 Issues 反馈。
 
+**装 VirtualBox 弹 Python Core / win32api 错误？**
+装了 Python 但没 pywin32 时，VirtualBox 的 Python 绑定组件找不到 win32api 就会弹这个错，**不影响 VirtualBox 与 eNSP 运行**，手动装点确定/忽略装完即可。本软件 L3 静默安装已用 `ADDLOCAL=VBoxApplication,VBoxUSB,VBoxNetwork` 排除 VBoxPython 组件，不会弹；自查「Python 环境」项也会提前警告（不降档）。想消掉可 `pip install pywin32`。
+
+**装 WinPcap 提示已装更新版本、装不上？eNSP 也提示未装 WinPcap？**
+多半装过 Npcap（WinPcap 兼容模式）：`C:\Windows\SysWOW64\packet.dll` 是 Npcap 的（内部版本如 5.1.60.1129），WinPcap 4.1.3 安装器误判已装更新版而中止。**本软件自查「WinPcap 安装冲突」会检出，一键修复 L1 自动把冲突 packet.dll/wpcap.dll 改名备份为 `.old-时间戳`**（报告记录还原方法：改回原名），之后重装 WinPcap 4.1.3、再装 eNSP。手动处理同理改名。装 WinPcap 时报 `npf.sys` Error opening file for writing 是驱动文件被占用：关 Wireshark/eNSP、重启后以管理员重装。
+
 ## 构建方法
 
 需要 .NET 8 SDK（WinForms 仅支持 Windows）：
@@ -119,7 +128,7 @@ dotnet publish src/eNSP-Doctor -c Release -r win-x64 --self-contained -p:Publish
 
 产物为自包含单文件 EXE。CI（`.github/workflows/build-windows.yml`）在 `windows-latest` 上同样构建，推送 `v*` tag 自动创建 Release 并附 EXE。
 
-脚本自测（纯函数断言，不碰本机设置）：`scripts\Run-SelfTest.bat`，当前 Doctor 56 项、AutoFix 84 项。
+脚本自测（纯函数断言，不碰本机设置）：`scripts\Run-SelfTest.bat`，当前 Doctor 70 项、AutoFix 100 项。
 
 ## 已验证 / 未验证（如实）
 
@@ -129,7 +138,7 @@ dotnet publish src/eNSP-Doctor -c Release -r win-x64 --self-contained -p:Publish
 
 - Windows 11 26H2（build 26340.9502）一台真机：关 VBS 重启生效 + Host-Only `#2` 网卡 IP 设回 `192.168.56.1/24` + 10 个 `.vbox` 绑定名改 `#2` 后，**AR 可启动**，双 AR2220 拓扑与 AR1 命令行（system-view）实测如上图；开 / 关 eNSP 两种状态自查均为一档（未知 0 项）。
 - 自查误判修正经真机复查：WinPcap 不再误报 Npcap、`#2` 网卡绑定一致判通过、eNSP 使用中不判残留、VBoxSVC 单独存在判正常。
-- 脚本自测 Doctor 56 / AutoFix 84 纯函数断言全过（PowerShell 实跑，exit 均为 0）。
+- 脚本自测 Doctor 70 / AutoFix 100 纯函数断言全过（PowerShell 实跑，exit 均为 0）。
 - 原版路线蓝屏 d1 一次已记录并分析（见上文），蓝屏历史检测即由此而来。
 
 **未真机验证**
