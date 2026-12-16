@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>eNSP 自查自修复 v7.3.0</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:1180px; height:760px; overflow:hidden; }
+  body {
+    font-family:"Microsoft YaHei UI","Noto Sans CJK SC","PingFang SC",sans-serif;
+    background:#eef2f5; color:#1c2b33; -webkit-font-smoothing:antialiased;
+  }
+  .window { width:1180px; height:760px; display:flex; flex-direction:column; background:linear-gradient(180deg,#f4f8fa 0,#edf2f5 100%); }
+
+  /* title bar */
+  .titlebar { height:38px; flex:none; display:flex; align-items:center; padding:0 8px 0 16px; background:#f8fafb; border-bottom:1px solid #dde6eb; }
+  .titlebar .t { font-size:12.5px; color:#43555f; }
+  .winbtns { margin-left:auto; display:flex; gap:2px; }
+  .winbtns span { width:42px; height:28px; display:flex; align-items:center; justify-content:center; font-size:12px; color:#5a6d77; border-radius:6px; }
+
+  /* header */
+  header { flex:none; display:flex; align-items:center; gap:16px; padding:16px 26px 12px; }
+  .logo { width:48px; height:48px; flex:none; border-radius:13px; background:linear-gradient(145deg,#1283c4,#0d9d8a); display:flex; align-items:center; justify-content:center; box-shadow:0 6px 16px rgba(13,131,168,.28); }
+  .logo svg { width:28px; height:28px; }
+  h1 { font-size:21px; font-weight:700; letter-spacing:.5px; }
+  h1 .ver { font-size:12px; font-weight:500; color:#7d919c; margin-left:8px; letter-spacing:0; }
+  .subtitle { margin-top:3px; font-size:12.5px; color:#6b808c; }
+  .route { margin-left:auto; text-align:right; }
+  .route .lbl { font-size:11.5px; color:#8298a3; margin-bottom:6px; }
+  .segmented { display:flex; background:#e2eaef; border-radius:999px; padding:3px; gap:2px; }
+  .segmented button { border:0; background:transparent; font:inherit; font-size:13px; color:#4c626e; padding:7px 18px; border-radius:999px; cursor:pointer; }
+  .segmented button.active { background:#fff; color:#0b6e99; font-weight:700; box-shadow:0 2px 8px rgba(28,60,80,.14); }
+
+  main { flex:1; padding:4px 26px 0; display:flex; flex-direction:column; min-height:0; }
+
+  /* hero */
+  .hero { flex:none; display:flex; align-items:center; gap:20px; background:#fff; border:1px solid #e1eaef; border-radius:16px; padding:18px 24px; box-shadow:0 4px 18px rgba(28,60,80,.06); }
+  .badge { flex:none; width:62px; height:62px; border-radius:50%; background:#e6f6ee; display:flex; align-items:center; justify-content:center; }
+  .badge .ring { width:46px; height:46px; border-radius:50%; background:#17a45c; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 14px rgba(23,164,92,.35); }
+  .hero h2 { font-size:22px; font-weight:700; color:#0f7a43; }
+  .hero p { margin-top:4px; font-size:13px; color:#647a86; }
+  .stats { margin-left:auto; display:flex; gap:12px; }
+  .stat { text-align:center; background:#f4f9f7; border:1px solid #e0efe6; border-radius:12px; padding:10px 20px; }
+  .stat b { display:block; font-size:21px; color:#0f7a43; }
+  .stat span { font-size:11.5px; color:#7d919c; }
+  .stat.neutral { background:#f5f8fa; border-color:#e3ebef; }
+  .stat.neutral b { color:#39525f; }
+  .stat.warn { background:#fdf6ec; border-color:#f3e2c2; }
+  .stat.warn b { color:#b97a12; }
+  .warn-ic { color:#d98e1a; font-weight:700; }
+  .tag.warn-tag { background:#fdf0dc; color:#a96f0d; }
+
+  /* tabs */
+  .tabs { flex:none; display:flex; gap:26px; padding:16px 4px 0; }
+  .tabs a { font-size:14px; color:#6b808c; text-decoration:none; padding-bottom:9px; }
+  .tabs a.active { color:#0b6e99; font-weight:700; border-bottom:2.5px solid #1283c4; }
+
+  /* list card */
+  .card { flex:1; min-height:0; background:#fff; border:1px solid #e1eaef; border-radius:16px; box-shadow:0 4px 18px rgba(28,60,80,.06); padding:6px 10px; overflow:hidden; position:relative; }
+  .row { display:flex; align-items:center; gap:14px; padding:10.5px 14px; border-bottom:1px solid #eef3f6; }
+  .row:last-child { border-bottom:0; }
+  .ok { flex:none; width:24px; height:24px; border-radius:50%; background:#e6f6ee; color:#17a45c; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; }
+  .row .name { font-size:14px; font-weight:600; width:196px; flex:none; }
+  .row .ev { font-size:12.5px; color:#718793; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tag { margin-left:auto; flex:none; font-size:11.5px; font-weight:700; color:#0f7a43; background:#e6f6ee; border-radius:999px; padding:4px 12px; }
+  .scrollhint { position:absolute; right:8px; top:14px; width:5px; height:120px; border-radius:3px; background:#cfdde5; }
+
+  /* log drawer */
+  .drawer { flex:none; margin-top:12px; background:#fff; border:1px solid #e1eaef; border-radius:12px; padding:10px 18px; display:flex; align-items:center; gap:10px; font-size:12.5px; color:#647a86; }
+  .drawer .dot { width:8px; height:8px; border-radius:50%; background:#17a45c; }
+  .drawer .mono { font-family:Consolas,monospace; font-size:12px; color:#8298a3; }
+  .drawer .chev { margin-left:auto; color:#8298a3; font-size:13px; }
+
+  /* footer */
+  footer { flex:none; display:flex; align-items:center; gap:12px; padding:14px 26px 20px; }
+  .btn { font:inherit; font-size:14px; border-radius:11px; padding:12px 30px; cursor:pointer; border:1px solid transparent; }
+  .btn.primary { background:#1283c4; color:#fff; font-weight:700; box-shadow:0 6px 16px rgba(18,131,196,.30); }
+  .btn.secondary { background:#fff; border-color:#c9d9e2; color:#0b6e99; font-weight:600; }
+  .btn.text { background:transparent; color:#5a6d77; padding:12px 14px; }
+  .admin { margin-left:auto; font-size:12px; color:#93a7b1; display:flex; align-items:center; gap:6px; }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <span class="t">eNSP 自查自修复 v7.3.0</span>
+    <div class="winbtns"><span>—</span><span>▢</span><span>✕</span></div>
+  </div>
+
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#fff" stroke-width="2"/><path d="M8.2 12.4l2.6 2.6 5-5.4" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <h1>eNSP 自查自修复<span class="ver">v7.3.0</span></h1>
+      <div class="subtitle">Windows 更新后 AR 报错 40 · 自动检测与修复</div>
+    </div>
+    <div class="route">
+      <div class="lbl">修复路线（按已装 VirtualBox 版本自动判定）</div>
+      <div class="segmented">
+        <button class="active">自动判定</button><button>原版路线</button><button>垫片路线</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="badge"><div class="ring">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M5 12.6l4.4 4.4L19 7.4" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div></div>
+      <div>
+        <h2>一档 · 可直接用</h2>
+        <p>静态自查无阻断，仍需开 eNSP 单台 AR 进命令行实测确认。</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><b>14</b><span>通过</span></div>
+        <div class="stat warn"><b>1</b><span>警告</span></div>
+        <div class="stat neutral"><b>0</b><span>阻断</span></div>
+        <div class="stat neutral"><b>0</b><span>未知</span></div>
+      </div>
+    </section>
+
+    <nav class="tabs">
+      <a class="active" href="#">自查结果</a>
+      <a href="#">版本矩阵与路线说明</a>
+    </nav>
+
+    <section class="card">
+      <div class="scrollhint"></div>
+      <div class="row"><span class="ok">✓</span><span class="name">Windows 版本</span><span class="ev">Windows 11 专业版 Insider Preview build 26340（26H2 无官方支持，靠实测）</span><span class="tag">通过</span></div>
+      <div class="row"><span class="ok">✓</span><span class="name">CPU 虚拟化（BIOS）</span><span class="ev">VirtualizationFirmwareEnabled = True</span><span class="tag">通过</span></div>
+      <div class="row"><span class="ok">✓</span><span class="name">VBS 基于虚拟化的安全性</span><span class="ev">未运行，hypervisorlaunchtype 当前为 Off</span><span class="tag">通过</span></div>
+      <div class="row"><span class="ok">✓</span><span class="name">eNSP 本体</span><span class="ev">E:\Network\Huawei\eNSP（版本 1.3.00.100）</span><span class="tag">通过</span></div>
+      <div class="row"><span class="ok">✓</span><span class="name">VirtualBox 版本</span><span class="ev">5.2.44，符合原版路线（4.2.x–5.2.x，5.2.44 为 5.2 线最后版）</span><span class="tag">通过</span></div>
+      <div class="row"><span class="ok">✓</span><span class="name">Wireshark / WinPcap</span><span class="ev">Wireshark 2.6.6（华为官方配套）· WinPcap 4.1.0.2980 · 未装 Npcap</span><span class="tag">通过</span></div>
+      <div class="row"><span class="ok">✓</span><span class="name">Host-Only 网卡</span><span class="ev">VirtualBox Host-Only Ethernet Adapter #2 · 192.168.56.1/24，绑定已适配</span><span class="tag">通过</span></div>
+      <div class="row"><span class="ok">✓</span><span class="name">*_Base 绑定名</span><span class="ev">与实际网卡名全部一致（VirtualBox Host-Only Ethernet Adapter #2）</span><span class="tag">通过</span></div>
+      <div class="row"><span class="ok">✓</span><span class="name">进程与端口</span><span class="ev">仅 VBoxSVC 正常后台服务 · 65510 / 65511 / 65514 空闲</span><span class="tag">通过</span></div>
+      <div class="row"><span class="warn-ic">!</span><span class="name">蓝屏历史（近30天）</span><span class="ev">近 30 天 1 次，最近 2026-12-16 22:48，停止代码 0x000000d1（驱动 IRQL）——原版老驱动已知风险</span><span class="tag warn-tag">警告 · L4</span></div>
+    </section>
+
+    <div class="drawer">
+      <span class="dot"></span><span>运行日志</span>
+      <span class="mono">脚本已释放到 C:\ProgramData\eNSP-Doctor\scripts（v7.3.0）· 自查完成，报告已生成</span>
+      <span class="chev">展开 ▾</span>
+    </div>
+  </main>
+
+  <footer>
+    <button class="btn primary">开始自查</button>
+    <button class="btn secondary">一键修复</button>
+    <button class="btn text">查看报告</button>
+    <button class="btn text">打开日志目录</button>
+    <div class="admin">🛡 已以管理员权限运行（关 VBS / 建网卡 / 装组件需要）</div>
+  </footer>
+</div>
+</body>
+</html>
