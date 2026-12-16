@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<!-- eNSP-Doctor 图标方案3：网络拓扑 + 扳手（浩平 2026-12-17 选定，源稿 icon-reference.html） -->
+<rect width="128" height="128" rx="30" fill="#eef6fb"/>
+<g fill="none" stroke="#0284c7" stroke-width="6" stroke-linecap="round">
+<path d="M38 40 L64 64 L92 36 M38 40 L42 84 L64 64 M64 64 L90 86 M42 84 L90 86"/></g>
+<circle cx="38" cy="40" r="11" fill="#0ea5e9"/><circle cx="92" cy="36" r="11" fill="#10b981"/>
+<circle cx="42" cy="84" r="11" fill="#f59e0b"/><circle cx="64" cy="64" r="12" fill="#0b2545"/>
+<circle cx="90" cy="86" r="11" fill="#0284c7"/>
+<circle cx="98" cy="98" r="24" fill="#f97316" stroke="#fff" stroke-width="5"/>
+<g stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"><path d="M92 104 L106 90"/><path d="M103 82 a8 8 0 1 0 9 9"/></g>
+</svg>
