@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  eNSP 环境自动检测程序 v1.8.0（只读；v1.8.0 新增蓝屏历史（近30天）警告检测，有蓝屏只警告不降档）
+  eNSP 环境自动检测程序 v1.9.0（只读；v1.8.0 新增蓝屏历史警告检测；v1.9.0 新增 WinPcap 安装冲突 DLL 与 Python 环境检测）
 .DESCRIPTION
   默认严格只读：不改注册表/启动项/防火墙/服务，不安装卸载，不启动虚拟机。
   只读取系统、注册表、服务、网卡、端口、进程与已有日志，生成分级结论、
@@ -25,7 +25,7 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$script:Version = "1.8.0"
+$script:Version = "1.9.0"
 $script:Checks = New-Object System.Collections.ArrayList
 $script:Signatures = New-Object System.Collections.ArrayList
 $script:Plan = New-Object System.Collections.ArrayList
@@ -311,6 +311,98 @@ function Test-SuffixAdapted {
     return (@($BindingNames | Where-Object { $_ -ne $AdapterDesc }).Count -eq 0)
 }
 
+# ================================================================ 安装期坑：WinPcap 冲突 DLL / VirtualBox Python 组件（v7.4）
+# 坑2：装过 Npcap（WinPcap 兼容模式）后，SysWOW64\packet.dll 是 Npcap 的（内部版本如
+# 5.1.60.1129），WinPcap 4.1.3 安装器误判"已装更新版本"直接中止，eNSP 也提示未装
+# WinPcap；或 npf.sys 被占用报 Error opening file for writing。解法：把冲突 packet.dll
+# （及同目录冲突 wpcap.dll）改名备份为 .old-时间戳 后重装 WinPcap，再装 eNSP。
+# 坑1：VirtualBox 安装 Python 绑定找不到 pywin32 报 Python Core/win32api 错误，
+# 不影响 eNSP；静默安装用 ADDLOCAL 明确列特性、排除 VBoxPython，从源头不装。
+function Compare-VersionText {
+    param([string]$A, [string]$B)
+    $pa = @([regex]::Matches([string]$A, "\d+") | ForEach-Object { [int]$_.Value })
+    $pb = @([regex]::Matches([string]$B, "\d+") | ForEach-Object { [int]$_.Value })
+    if ($pa.Count -eq 0 -or $pb.Count -eq 0) { return $null }
+    for ($i = 0; $i -lt [Math]::Max($pa.Count, $pb.Count); $i++) {
+        $x = if ($i -lt $pa.Count) { $pa[$i] } else { 0 }
+        $y = if ($i -lt $pb.Count) { $pb[$i] } else { 0 }
+        if ($x -ne $y) { return [Math]::Sign($x - $y) }
+    }
+    return 0
+}
+# 冲突判定（纯函数）：版本 >4.1.3 或公司/产品名含 Npcap = 冲突；存在但版本读不到 = 未知；其余通过
+function Get-PcapDllVerdict {
+    param($Dlls)
+    $conflicts = @(); $unknowns = @(); $evidence = @()
+    foreach ($d in @($Dlls)) {
+        if (-not $d.Exists) { $evidence += "$($d.Path)=无"; continue }
+        $verText = if ($d.Version) { [string]$d.Version } else { "版本读不到" }
+        $evidence += "$($d.Path) 版本 $verText$(if ($d.Company) { "（$($d.Company)）" })"
+        $isNpcap = ([string]$d.Company -match "Npcap") -or ([string]$d.Product -match "Npcap")
+        $cmp = Compare-VersionText ([string]$d.Version) "4.1.3"
+        if ($isNpcap -or ($null -ne $cmp -and $cmp -gt 0)) { $conflicts += $d }
+        elseif ($null -eq $cmp) { $unknowns += $d }
+    }
+    $verdict = if ($conflicts.Count -gt 0) { "Conflict" } elseif ($unknowns.Count -gt 0) { "Unknown" } else { "Pass" }
+    return [PSCustomObject]@{ Verdict = $verdict; Conflicts = $conflicts; Unknowns = $unknowns; Evidence = ($evidence -join "；") }
+}
+function Get-PcapDllInfo {
+    $paths = @(
+        "$env:SystemRoot\SysWOW64\packet.dll", "$env:SystemRoot\SysWOW64\wpcap.dll",
+        "$env:SystemRoot\System32\packet.dll", "$env:SystemRoot\System32\wpcap.dll")
+    $list = @()
+    foreach ($p in $paths) {
+        $info = [PSCustomObject]@{ Path = $p; Exists = $false; Version = ""; Company = ""; Product = "" }
+        if (Test-Path -LiteralPath $p) {
+            $info.Exists = $true
+            try {
+                $v = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($p)
+                $info.Version = if ($v.FileVersion) { $v.FileVersion } else { [string]$v.ProductVersion }
+                $info.Company = [string]$v.CompanyName; $info.Product = [string]$v.ProductName
+            } catch { }
+        }
+        $list += $info
+    }
+    return $list
+}
+function Get-PcapConflictAdvice {
+    return "这是 Npcap 兼容模式的 packet.dll 冒充新版 WinPcap：WinPcap 4.1.3 安装器会误判已装更新版本而中止，eNSP 也会提示未装 WinPcap。一键修复（L1）会自动把冲突 DLL 改名备份为 .old-时间戳（报告记录还原方法：改回原名），之后重装 WinPcap 4.1.3、再装 eNSP；手动处理同理。装 WinPcap 时若报 npf.sys Error opening file for writing，是驱动文件被占用：关 Wireshark/eNSP、重启后以管理员重装。"
+}
+function Get-PcapRenameTarget {
+    param([string]$Path, [string]$Stamp)
+    return "$Path.old-$Stamp"
+}
+# VirtualBox 静默参数（纯函数）：ADDLOCAL 只装主程序+USB+网络（VBoxNetwork 含桥接与
+# Host-Only），排除 VBoxPython，避免找不到 pywin32 的 Python Core/win32api 报错
+function Get-VBoxSilentArgs {
+    return "--silent --ignore-reboot -msiparams ADDLOCAL=VBoxApplication,VBoxUSB,VBoxNetwork"
+}
+# Python 环境判定（纯函数）：没装 Python / 已装 pywin32 = 通过；装了 Python 无 pywin32 = 警告不降档
+function Get-PythonEnvVerdict {
+    param([bool]$PythonPresent, [bool]$Pywin32Present)
+    if ($PythonPresent -and -not $Pywin32Present) { return "Warn" }
+    return "Pass"
+}
+function Get-PythonEnvInfo {
+    $pythonDirs = @(); $pywin32 = $false
+    foreach ($rootKey in @("HKLM:\SOFTWARE\Python\PythonCore", "HKCU:\SOFTWARE\Python\PythonCore", "HKLM:\SOFTWARE\WOW6432Node\Python\PythonCore")) {
+        foreach ($k in @(Get-ChildItem $rootKey -ErrorAction SilentlyContinue)) {
+            $ip = Get-RegValue (Join-Path $k.PSPath "InstallPath") ""
+            if (-not $ip) { try { $ip = (Get-ItemProperty -LiteralPath (Join-Path $k.PSPath "InstallPath") -ErrorAction Stop).'(default)' } catch { } }
+            if ($ip -and (Test-Path (Join-Path $ip "python.exe"))) { $pythonDirs += $ip }
+        }
+    }
+    foreach ($d in @($pythonDirs | Select-Object -Unique)) {
+        if ((Test-Path (Join-Path $d "Lib\site-packages\win32api.pyd")) -or
+            (Test-Path (Join-Path $d "Lib\site-packages\win32")) -or
+            (Test-Path (Join-Path $d "Lib\site-packages\pywin32_system32"))) { $pywin32 = $true }
+    }
+    return [PSCustomObject]@{ PythonPresent = ($pythonDirs.Count -gt 0); PythonDirs = @($pythonDirs | Select-Object -Unique); Pywin32Present = $pywin32 }
+}
+function Get-PythonEnvAdvice {
+    return "装了 Python 但没 pywin32 时，手动装 VirtualBox 会在 Python 绑定步骤报 Python Core / win32api 找不到——不影响 VirtualBox 与 eNSP 运行，点确定/忽略装完即可。本软件 L3 静默安装已用 ADDLOCAL 排除 VBoxPython 组件，不会弹这个错；想彻底消掉可 pip install pywin32。本项只警告、不降档。"
+}
+
 # ================================================================ 蓝屏历史（近30天）
 # 背景真机实锤（2026-12-16 22:48）：原版路线 AR 运行中蓝屏 d1
 # (DRIVER_IRQL_NOT_LESS_OR_EQUAL)，内核加载 VirtualBox 5.2 老驱动
@@ -522,6 +614,22 @@ function Invoke-SelfTest {
     $bsodEv = Format-BsodEvidence ([PSCustomObject]@{ ReadOk = $true; Count = 1; LatestTime = [datetime]"2026-12-16 22:48"; LatestCode = "0x000000d1"; Error = "" })
     Assert-True "蓝屏 证据含次数时间代码与不降档口径" ($bsodEv -match "蓝屏 1 次" -and $bsodEv -match "2026-12-16 22:48" -and $bsodEv -match "0x000000d1" -and $bsodEv -match "不影响一档")
     Assert-True "蓝屏 读不到证据不报无蓝屏" ((Format-BsodEvidence ([PSCustomObject]@{ ReadOk = $false; Count = 0; LatestTime = $null; LatestCode = $null; Error = "拒绝访问" })) -match "不能当无蓝屏")
+# 安装期坑（v7.4：WinPcap 冲突 DLL / VirtualBox Python 组件）
+    $pcapConflict = Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\packet.dll"; Exists = $true; Version = "5.1.60.1129"; Company = ""; Product = "" })
+    Assert-True "WinPcap冲突 Npcap packet.dll 5.1.60 判冲突" ($pcapConflict.Verdict -eq "Conflict" -and $pcapConflict.Conflicts.Count -eq 1)
+    Assert-True "WinPcap冲突 证据含路径与版本" ($pcapConflict.Evidence -match "SysWOW64" -and $pcapConflict.Evidence -match "5\.1\.60\.1129")
+    Assert-True "WinPcap冲突 真 4.1.3 判通过" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\packet.dll"; Exists = $true; Version = "4.1.3.0"; Company = ""; Product = "" })).Verdict -eq "Pass")
+    Assert-True "WinPcap冲突 真机 4.1.0.2980 不误判" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\System32\wpcap.dll"; Exists = $true; Version = "4.1.0.2980"; Company = ""; Product = "" })).Verdict -eq "Pass")
+    Assert-True "WinPcap冲突 Npcap 公司名低版本也判冲突" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\System32\packet.dll"; Exists = $true; Version = "1.0.0.1"; Company = "Npcap Project"; Product = "Npcap" })).Verdict -eq "Conflict")
+    Assert-True "WinPcap冲突 版本读不到判未知" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\wpcap.dll"; Exists = $true; Version = ""; Company = ""; Product = "" })).Verdict -eq "Unknown")
+    Assert-True "WinPcap冲突 无 DLL 判通过" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\packet.dll"; Exists = $false; Version = ""; Company = ""; Product = "" })).Verdict -eq "Pass")
+    Assert-True "WinPcap冲突 改名备份目标带时间戳" ((Get-PcapRenameTarget "C:\Windows\SysWOW64\packet.dll" "20261217-000100") -eq "C:\Windows\SysWOW64\packet.dll.old-20261217-000100")
+    Assert-True "WinPcap冲突 办法含改名与 npf.sys 占用" ((Get-PcapConflictAdvice) -match "改名备份" -and (Get-PcapConflictAdvice) -match "npf\.sys")
+    Assert-True "VBox静默 ADDLOCAL 排除 VBoxPython" (((Get-VBoxSilentArgs) -match "ADDLOCAL=VBoxApplication,VBoxUSB,VBoxNetwork") -and ((Get-VBoxSilentArgs) -notmatch "VBoxPython"))
+    Assert-True "Python环境 装Python无pywin32判警告" ((Get-PythonEnvVerdict $true $false) -eq "Warn")
+    Assert-True "Python环境 有pywin32判通过" ((Get-PythonEnvVerdict $true $true) -eq "Pass")
+    Assert-True "Python环境 没装Python判通过" ((Get-PythonEnvVerdict $false $false) -eq "Pass")
+    Assert-True "Python环境 办法说明可忽略与已跳过" ((Get-PythonEnvAdvice) -match "不影响" -and (Get-PythonEnvAdvice) -match "ADDLOCAL")
     Write-Host ""
     Write-Host "Doctor 检测 自测汇总：通过 $($script:passCount)，失败 $($script:failCount)"
     if ($script:failCount -gt 0) { Write-Host "失败项集中重列（避免滚屏漏看）：" -ForegroundColor Red; foreach ($fn in $script:failNames) { Write-Host "[FAIL] $fn" -ForegroundColor Red } }
@@ -862,6 +970,32 @@ function Test-InstalledApps {
     } else {
         Add-Check "capture-driver" "软件" "抓包驱动 WinPcap/Npcap" "Warn" $capEv `
             "没找到抓包驱动线索。eNSP 安装/抓包会受影响；原版路线装 WinPcap 4.1.3（兼容模式装），注意杀毒拦截。" "卸载项+服务+文件版本"
+    }
+
+    # WinPcap 安装冲突 DLL（只读检测；修复由 AutoFix L1 改名备份，垫片路线属正常故此处只警告）
+    $pcapVerdict = Get-PcapDllVerdict (Get-PcapDllInfo)
+    $script:Facts.PcapConflictVerdict = $pcapVerdict.Verdict
+    if ($pcapVerdict.Verdict -eq "Conflict") {
+        Add-Check "winpcap-conflict" "软件" "WinPcap 安装冲突" "Warn" "冲突 DLL $($pcapVerdict.Conflicts.Count) 个：$($pcapVerdict.Evidence)" `
+            ((Get-PcapConflictAdvice) + "（垫片路线用 Npcap 时此项属正常，可忽略。）") "packet.dll/wpcap.dll 文件版本"
+    } elseif ($pcapVerdict.Verdict -eq "Unknown") {
+        Add-Check "winpcap-conflict" "软件" "WinPcap 安装冲突" "Unknown" $pcapVerdict.Evidence `
+            "DLL 存在但版本读不到，无法确认是否 Npcap 冒充；装 WinPcap 若提示已装更新版本，手动改名 SysWOW64\packet.dll 为 packet.dll.old 后重装。" "packet.dll/wpcap.dll 文件版本"
+    } else {
+        Add-Check "winpcap-conflict" "软件" "WinPcap 安装冲突" "Pass" $pcapVerdict.Evidence `
+            "无 Npcap 冒充的冲突 DLL，WinPcap 4.1.3 可正常安装。" "packet.dll/wpcap.dll 文件版本"
+    }
+    # Python 环境（VirtualBox Python 绑定报错提示，只警告不降档）
+    $pyEnv = Get-PythonEnvInfo
+    $script:Facts.PythonPresent = $pyEnv.PythonPresent; $script:Facts.Pywin32Present = $pyEnv.Pywin32Present
+    if ((Get-PythonEnvVerdict $pyEnv.PythonPresent $pyEnv.Pywin32Present) -eq "Warn") {
+        Add-Check "python-env" "软件" "Python 环境（VirtualBox 绑定）" "Warn" `
+            "已装 Python（$($pyEnv.PythonDirs -join '; ')）但未发现 pywin32，手动装 VirtualBox 可能报 Python Core/win32api 错误" `
+            (Get-PythonEnvAdvice) "注册表 PythonCore+site-packages"
+    } else {
+        Add-Check "python-env" "软件" "Python 环境（VirtualBox 绑定）" "Pass" `
+            "Python=$($pyEnv.PythonPresent) pywin32=$($pyEnv.Pywin32Present)" `
+            "VirtualBox 安装不会因 Python 绑定报错。" "注册表 PythonCore+site-packages"
     }
 
     $wsEntry = Find-AppEntry $entries "Wireshark"
