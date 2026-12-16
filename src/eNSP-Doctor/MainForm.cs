@@ -33,7 +33,7 @@ internal sealed class MainForm : Form
     private readonly TabLabel _tabCheck = new();
     private readonly TabLabel _tabMatrix = new();
     private readonly Panel _listPanel = new();
-    private readonly TextBox _matrixBox = new();
+    private readonly Panel _matrixPanel = new();
     private readonly RoundedPanel _contentCard = new();
     private readonly RoundedPanel _logDrawer = new();
     private readonly Label _logLatest = new();
@@ -52,8 +52,8 @@ internal sealed class MainForm : Form
     {
         Text = $"eNSP 自查自修复 v{ScriptHost.Version}";
         Width = 1180;
-        Height = 780;
-        MinimumSize = new Size(980, 660);
+        Height = 820;
+        MinimumSize = new Size(980, 700);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Bg;
         Font = new Font("Microsoft YaHei UI", 9.5f);
@@ -78,7 +78,7 @@ internal sealed class MainForm : Form
             BackColor = Bg,
         };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 132));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 152));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -154,7 +154,7 @@ internal sealed class MainForm : Form
         var card = new RoundedPanel
         {
             Dock = DockStyle.Fill, Radius = 18, Margin = new Padding(0, 6, 0, 10),
-            Padding = new Padding(30, 18, 26, 18),
+            Padding = new Padding(30, 14, 26, 14),
         };
         var layout = new TableLayoutPanel
         {
@@ -166,7 +166,7 @@ internal sealed class MainForm : Form
 
         _badge.Width = 80;
         _badge.Height = 80;
-        _badge.Margin = new Padding(0, 4, 0, 0);
+        _badge.Margin = new Padding(0, 12, 0, 0);
         layout.Controls.Add(_badge, 0, 0);
 
         var texts = new FlowLayoutPanel
@@ -176,7 +176,7 @@ internal sealed class MainForm : Form
         };
         _heroTitle.Font = new Font("Microsoft YaHei UI", 20f, FontStyle.Bold);
         _heroTitle.AutoSize = true;
-        _heroTitle.Margin = new Padding(0, 8, 0, 4);
+        _heroTitle.Margin = new Padding(0, 16, 0, 6);
         _heroSub.Font = new Font("Microsoft YaHei UI", 10.5f);
         _heroSub.ForeColor = Muted;
         _heroSub.AutoSize = true;
@@ -203,16 +203,16 @@ internal sealed class MainForm : Form
     {
         var box = new RoundedPanel
         {
-            Width = 96, Height = 86, Radius = 14,
+            Width = 96, Height = 96, Radius = 14,
             FillColor = Color.FromArgb(244, 248, 250),
             BackColor = Color.White,
             BorderColor = Color.FromArgb(225, 234, 239),
-            Margin = new Padding(10, 0, 0, 0),
-            Padding = new Padding(0, 10, 0, 6),
+            Margin = new Padding(10, 6, 0, 6),
+            Padding = new Padding(0, 8, 0, 8),
         };
         var flow = new FlowLayoutPanel
         {
-            Location = new Point(6, 8), Size = new Size(84, 70),
+            Location = new Point(6, 14), Size = new Size(84, 68),
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false, BackColor = Color.FromArgb(244, 248, 250),
         };
@@ -220,12 +220,13 @@ internal sealed class MainForm : Form
         value.Font = new Font("Microsoft YaHei UI", 20f, FontStyle.Bold);
         value.ForeColor = valueColor;
         value.Width = 84;
+        value.Height = 40;
         value.TextAlign = ContentAlignment.MiddleCenter;
         value.Margin = new Padding(0);
         var cap = new Label
         {
             Text = caption, Font = new Font("Microsoft YaHei UI", 9.5f),
-            ForeColor = Muted, Width = 84, TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = Muted, Width = 84, Height = 24, TextAlign = ContentAlignment.MiddleCenter,
             Margin = new Padding(0, 2, 0, 0),
         };
         flow.Controls.Add(value);
@@ -256,7 +257,7 @@ internal sealed class MainForm : Form
         _tabCheck.Selected = check;
         _tabMatrix.Selected = !check;
         _listPanel.Visible = check;
-        _matrixBox.Visible = !check;
+        _matrixPanel.Visible = !check;
     }
 
     private Control BuildContent()
@@ -271,53 +272,159 @@ internal sealed class MainForm : Form
         _listPanel.BackColor = Color.White;
         _contentCard.Controls.Add(_listPanel);
 
-        _matrixBox.Dock = DockStyle.Fill;
-        _matrixBox.Multiline = true;
-        _matrixBox.ReadOnly = true;
-        _matrixBox.ScrollBars = ScrollBars.Vertical;
-        _matrixBox.BorderStyle = BorderStyle.None;
-        _matrixBox.BackColor = Color.White;
-        _matrixBox.ForeColor = Ink;
-        _matrixBox.Font = new Font("Microsoft YaHei UI", 10f);
-        _matrixBox.Text = MatrixText;
-        _matrixBox.Visible = false;
-        _contentCard.Controls.Add(_matrixBox);
+        _matrixPanel.Dock = DockStyle.Fill;
+        _matrixPanel.AutoScroll = true;
+        _matrixPanel.BackColor = Color.White;
+        _matrixPanel.Visible = false;
+        _matrixPanel.Controls.Add(BuildMatrixContent());
+        _contentCard.Controls.Add(_matrixPanel);
         return _contentCard;
+    }
+
+
+    /// <summary>版本矩阵页签：原版/垫片两张路线卡 + 切换方法 + 分级说明。</summary>
+    private Control BuildMatrixContent()
+    {
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top, ColumnCount = 1, RowCount = 3,
+            BackColor = Color.White, Padding = new Padding(14, 10, 14, 10),
+        };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 392));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 210));
+
+        root.Controls.Add(new Label
+        {
+            Text = "为什么有两条路线？原版 eNSP 经 tools\\VBox52.dll 等版本锁定的 VirtualBox DLL 调用虚拟机，" +
+                   "VirtualBox 6/7 接口已变、原版直接报不支持。要么留在 5.2（原版路线），要么用垫片翻译（垫片路线）。" +
+                   "新版组件不是原版直接支持，两条路线的组件不要混装。",
+            Font = new Font("Microsoft YaHei UI", 10f), ForeColor = Muted,
+            Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
+        }, 0, 0);
+
+        var cards = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.White,
+        };
+        cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        cards.Controls.Add(BuildRouteCard(
+            "原版路线（默认推荐）", Green,
+            "组件组合\n" +
+            "• VirtualBox 5.2.44（官方配套 4.2.x–5.2.x）\n" +
+            "• Wireshark 2.6.6（华为官方配套）\n" +
+            "• WinPcap 4.1.3 真版；不装 Npcap（兼容模式会顶掉真 WinPcap）\n" +
+            "• eNSP 1.3 最后安装\n\n" +
+            "适用人群：只想把原版 eNSP 跑起来做实验/考试，不依赖 WSL2/Docker 的人。\n\n" +
+            "代价：必须关 VBS/Hyper-V 并重启，期间 WSL2、Docker、Windows 沙盒暂时不能用；" +
+            "5.2.44 在新版 Windows 11（如 26H2）无官方支持，靠实测可用；可回滚恢复 VBS。\n\n" +
+            "本程序支持：自查按此矩阵判定，一键修复无人值守自动处理（含关 VBS 自动重启续跑）。",
+            "切换到原版路线", 1), 0, 0);
+        cards.Controls.Add(BuildRouteCard(
+            "垫片路线（可选后路）", Purple,
+            "组件组合\n" +
+            "• VirtualBox 7.2.x（核对时最新稳定 7.2.24）+ ensp-vbox-shim 垫片\n" +
+            "• Wireshark 5.0.0（自带 Npcap 1.89）；Npcap 1.90 亦可\n" +
+            "• 不需要 WinPcap；eNSP 1.3 + 垫片\n\n" +
+            "适用人群：必须保留 WSL2/Hyper-V、或原版 5.2 驱动已被系统彻底堵死的人。\n\n" +
+            "代价：第三方二进制补丁（改 VAR_Plugin.dll、版本伪装），非华为/Oracle 官方，可能被杀毒拦截、" +
+            "后续更新可能失效；Hyper-V 之上单台 AR 启动约 3–5 分钟；未经真机验证。\n\n" +
+            "本程序只说明、不自动装垫片。手动：装官方 VirtualBox 7.2.x + eNSP → 只从 " +
+            "github.com/lbxaaa/ensp-vbox-shim Releases 取整合包 → 备份 eNSP 目录 → 双击其安装.bat → " +
+            "跑其环境检查.bat → 单台 AR 验证；还原用其卸载.bat。",
+            "切换到垫片路线", 2), 1, 0);
+        root.Controls.Add(cards, 0, 1);
+
+        root.Controls.Add(new Label
+        {
+            Text = "怎么切换路线：点窗口右上角胶囊「自动判定 / 原版路线 / 垫片路线」，再点「开始自查」，判定与修复即按所选路线矩阵执行；" +
+                   "自动判定按已装 VirtualBox 版本选择（5.2.x→原版，7.2.x→垫片）。切换路线本身不装/不卸任何软件，" +
+                   "真正换组件需按 L3 提示卸载旧版、重启、装目标版，不要混装。\n\n" +
+                   "修复分级：L1 低风险自动修（Host-Only 网卡/IP、*_Base 绑定名、残留进程）· " +
+                   "L2 需重启（关 VBS/HVCI，重启后自动续跑）· L3 需下载安装（目标版本+官方链接）· " +
+                   "L4 需手动（BIOS 虚拟化、幽灵网卡实例、驱动签名；无人值守跳过并在报告列明）。\n\n" +
+                   "免责声明：本工具非华为官方工具，与华为/eNSP 无隶属关系；修改系统设置风险自担，每步均有回滚说明。完整双路线详解见仓库 docs/路线说明.md。",
+            Font = new Font("Microsoft YaHei UI", 10f), ForeColor = Ink,
+            Dock = DockStyle.Fill, TextAlign = ContentAlignment.TopLeft,
+            Padding = new Padding(4, 14, 4, 0),
+        }, 0, 2);
+        return root;
+    }
+
+    private Control BuildRouteCard(string title, Color accent, string body,
+        string switchText, int routeIndex)
+    {
+        var card = new RoundedPanel
+        {
+            Dock = DockStyle.Fill, Radius = 16,
+            Margin = new Padding(6, 4, 6, 4), Padding = new Padding(20, 16, 20, 14),
+            FillColor = Color.FromArgb(248, 251, 252),
+        };
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3,
+            BackColor = Color.FromArgb(248, 251, 252),
+        };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        layout.Controls.Add(new Label
+        {
+            Text = title, Font = new Font("Microsoft YaHei UI", 14f, FontStyle.Bold),
+            ForeColor = accent, Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+        }, 0, 0);
+        layout.Controls.Add(new Label
+        {
+            Text = body, Font = new Font("Microsoft YaHei UI", 10f),
+            ForeColor = Ink, Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.TopLeft,
+        }, 0, 1);
+        var btn = new RoundedButton
+        {
+            Text = switchText, ButtonKind = RoundedButton.Kind.Secondary,
+            Width = 190, Height = 44, Margin = new Padding(0, 4, 0, 0),
+        };
+        btn.Click += (_, _) =>
+        {
+            _routeSeg.SelectedIndex = routeIndex;
+            _routeSeg.Invalidate();
+            SelectTab(true);
+            AppendLog($"已切换到{(routeIndex == 1 ? "原版" : "垫片")}路线，点「开始自查」按该路线矩阵判定。");
+        };
+        layout.Controls.Add(btn, 0, 2);
+        card.Controls.Add(layout);
+        return card;
     }
 
     private Control BuildLogDrawer()
     {
         _logDrawer.Dock = DockStyle.Fill;
         _logDrawer.Radius = 14;
-        _logDrawer.Height = 48;
+        _logDrawer.Height = 72;
         _logDrawer.Margin = new Padding(0, 0, 0, 10);
         _logDrawer.Padding = new Padding(18, 6, 14, 6);
 
         var layout = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.White,
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Color.White,
         };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var head = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, BackColor = Color.White,
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.White,
         };
-        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 92));
         head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 76));
+        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 84));
         head.Controls.Add(new Label
         {
             Text = "● 运行日志", Font = new Font("Microsoft YaHei UI", 10f, FontStyle.Bold),
             ForeColor = Ink, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
         }, 0, 0);
-        _logLatest.Font = new Font("Microsoft YaHei UI", 9.5f);
-        _logLatest.ForeColor = Muted;
-        _logLatest.Dock = DockStyle.Fill;
-        _logLatest.TextAlign = ContentAlignment.MiddleLeft;
-        _logLatest.AutoEllipsis = true;
-        head.Controls.Add(_logLatest, 1, 0);
         _logToggle.Text = "展开 ▾";
         _logToggle.FlatStyle = FlatStyle.Flat;
         _logToggle.FlatAppearance.BorderSize = 0;
@@ -326,8 +433,15 @@ internal sealed class MainForm : Form
         _logToggle.Dock = DockStyle.Fill;
         _logToggle.Cursor = Cursors.Hand;
         _logToggle.Click += (_, _) => SetLogExpanded(!_logExpanded);
-        head.Controls.Add(_logToggle, 2, 0);
+        head.Controls.Add(_logToggle, 1, 0);
         layout.Controls.Add(head, 0, 0);
+        _logLatest.Font = new Font("Microsoft YaHei UI", 9.5f);
+        _logLatest.ForeColor = Muted;
+        _logLatest.Dock = DockStyle.Fill;
+        _logLatest.TextAlign = ContentAlignment.MiddleLeft;
+        _logLatest.AutoEllipsis = true;
+        _logLatest.Margin = new Padding(16, 0, 8, 0);
+        layout.Controls.Add(_logLatest, 0, 1);
 
         _log.Multiline = true;
         _log.ReadOnly = true;
@@ -338,7 +452,7 @@ internal sealed class MainForm : Form
         _log.ForeColor = Color.Gainsboro;
         _log.BorderStyle = BorderStyle.None;
         _log.Visible = false;
-        layout.Controls.Add(_log, 0, 1);
+        layout.Controls.Add(_log, 0, 2);
 
         _logDrawer.Controls.Add(layout);
         return _logDrawer;
@@ -348,7 +462,8 @@ internal sealed class MainForm : Form
     {
         _logExpanded = expanded;
         _log.Visible = expanded;
-        _logDrawer.Height = expanded ? 210 : 48;
+        _logLatest.Visible = !expanded;
+        _logDrawer.Height = expanded ? 180 : 72;
         _logToggle.Text = expanded ? "收起 ▴" : "展开 ▾";
         if (expanded)
         {
@@ -501,6 +616,7 @@ private async Task RunScriptAsync(bool checkOnly, bool unattended = false)
 {
 if (_busy || _runner.IsRunning) return;
 SetBusy(true);
+if (checkOnly) SetLogExpanded(false);
 SetStage(checkOnly? "正在自查，请稍候…": "无人值守修复进行中，全程自动执行，请勿关机…");
 AppendLog(checkOnly? "==== 开始自查 ====": "==== 开始无人值守修复（已总确认）====");
 try
@@ -518,7 +634,11 @@ AppendLog($"运行失败：{ex.Message}");
 MessageBox.Show($"运行失败：{ex.Message}", "eNSP 自查自修复",
 MessageBoxButtons.OK, MessageBoxIcon.Error);
 }
-finally { SetBusy(false);}
+finally
+{
+SetBusy(false);
+if (checkOnly) SetLogExpanded(false);
+}
 }
 
 private void SetBusy(bool busy)
@@ -636,27 +756,6 @@ Directory.CreateDirectory(path);
 Process.Start(new ProcessStartInfo(path) { UseShellExecute = true});
 }
 
-private const string MatrixText =
-"两套版本矩阵（2026-12-16 核对）\r\n" +
-"原版 eNSP 经 tools\\VBox52.dll 等版本锁定的 VirtualBox DLL 调用虚拟机，VirtualBox 6/7 接口已变、原版直接报不支持。" +
-"要么留在 5.2，要么用垫片翻译。新版组件不是原版直接支持，不要混装。\r\n\r\n" +
-"\r\n" +
-" VirtualBox 5.2.44（官方配套 4.2.x–5.2.x，Win10/11 用 5.2.x）\r\n" +
-" Wireshark 2.6.6（华为官方配套）\r\n" +
-" WinPcap 4.1.3 真版；不装 Npcap（其 WinPcap 兼容模式会冒充并顶掉真 WinPcap）\r\n" +
-" 代价：必须关 VBS/Hyper-V，WSL2/Docker/沙盒暂时不能用，可回滚\r\n\r\n" +
-"\r\n" +
-" VirtualBox 7.2.x（最新稳定 7.2.24，2026-12-15）+ ensp-vbox-shim 垫片\r\n" +
-" Wireshark 5.0.0（2026-12-02，自带 Npcap 1.89）；Npcap 1.90（2026-10-21）\r\n" +
-" 好处：可保留 WSL2/Hyper-V；代价：第三方二进制补丁、Hyper-V 之上单台 AR 启动 3–5 分钟、未经真机验证\r\n" +
-" 手动步骤：装官方 VirtualBox 7.2.x + 原版 eNSP → 只从 github.com/lbxaaa/ensp-vbox-shim Releases 取整合包核对说明" +
-" → 备份 eNSP 目录 → 双击其安装.bat → 跑其环境检查.bat → 单台 AR 验证；还原用其卸载.bat\r\n\r\n" +
-"\r\n" +
-" L1 低风险自动修：Host-Only 网卡创建/IP 设回 192.168.56.1、*_Base 绑定名备份后改、残留进程清理\r\n" +
-" L2 需重启：关 VBS/HVCI，先备份、明确告知、重启后自动续跑\r\n" +
-" L3 需下载安装：目标版本+官方链接+静默参数，确认后才装；installers\\ 有官方包自动识别\r\n" +
-" L4 需手动：BIOS 开虚拟化、幽灵网卡实例清理（逐个确认）、驱动签名；无人值守时跳过并在报告列明\r\n\r\n" +
-"免责声明：本工具非华为官方工具，与华为/eNSP 无隶属关系；修改系统设置（关 VBS 等）风险自担，每步均有回滚说明。";
 }
 
 /// <summary>无人值守总确认：只弹一次，列清将自动执行的全部事项。</summary>
