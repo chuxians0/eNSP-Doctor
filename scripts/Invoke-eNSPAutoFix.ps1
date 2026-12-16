@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  eNSP 自查 + 自修复一键程序 v6.6.0（v6.3.1 新增 -GuiMode 行协议；v6.4.0 新增 -Unattended 无人值守；v6.5.0 新增蓝屏历史警告检测；v6.6.0 新增 WinPcap 冲突 DLL 检测与 L1 改名备份、VirtualBox 静默安装跳过 Python 组件、Python 环境提示；原有交互与 -Auto 行为不变）
+  eNSP 自查 + 自修复一键程序 v6.6.1（v6.3.1 新增 -GuiMode 行协议；v6.4.0 新增 -Unattended 无人值守；v6.5.0 新增蓝屏历史警告检测；v6.6.0 新增 WinPcap 冲突 DLL 检测与 L1 改名备份、VirtualBox 静默安装跳过 Python 组件、Python 环境提示；原有交互与 -Auto 行为不变）
 .DESCRIPTION
   先自查（复用 eNSP-Doctor.ps1 全项报告 + 本脚本的版本矩阵/分级判定），
   再按 L1 低风险自动修 / L2 需重启 / L3 需下载安装 / L4 需手动 分级修复。
@@ -43,7 +43,7 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$script:Version = "6.6.0"
+$script:Version = "6.6.1"
 $script:ToolDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $script:ToolDir) { $script:ToolDir = (Get-Location).Path }
 $script:StateDir = Join-Path $env:ProgramData "eNSP-Doctor"
@@ -183,6 +183,20 @@ function Test-ConfirmPolicy {
     return "MustConfirm"
 }
 
+# 修复范围（纯函数，v7.4.1）：一键修复只修应该修的——AutoFix(L1)/NeedRestart(L2)/
+# NeedInstall(L3)；Pass 通过项不重跑不重装，Warn 警告项（Python 环境/蓝屏历史等
+# 无影响）仅提示不处理，Manual/Unknown 不自动动。无可修项时不空跑。
+function Get-FixPlan {
+    param($Checks)
+    $fixable = @($Checks | Where-Object { $_.Status -in @("AutoFix", "NeedRestart", "NeedInstall") })
+    $warns = @($Checks | Where-Object { $_.Status -eq "Warn" })
+    $manuals = @($Checks | Where-Object { $_.Status -eq "Manual" })
+    return [PSCustomObject]@{
+        Fixable = $fixable; Warns = $warns; Manuals = $manuals
+        HasFixable = ($fixable.Count -gt 0)
+    }
+}
+
 # 状态文件续跑判定（纯函数）
 function Get-ResumeAction {
     param($State, [datetime]$LastBootTime)
@@ -309,7 +323,9 @@ function Compare-VersionText {
     }
     return 0
 }
-# 冲突判定（纯函数）：版本 >4.1.3 或公司/产品名含 Npcap = 冲突；存在但版本读不到 = 未知；其余通过
+# 冲突判定（纯函数）：只有 Npcap 特征（公司/产品名为独立词 Npcap）或版本 >4.1.3
+# 才算冲突；真 WinPcap（Riverbed/CACE，版本 <=4.1.3，含真机 4.1.0.2980）一律通过。
+# 注意 "WinPcap" 含子串 "nPcap"，绝不能用 -match "Npcap" 裸匹配（v7.4.0 真机误判根因）。
 function Get-PcapDllVerdict {
     param($Dlls)
     $conflicts = @(); $unknowns = @(); $evidence = @()
@@ -317,8 +333,10 @@ function Get-PcapDllVerdict {
         if (-not $d.Exists) { $evidence += "$($d.Path)=无"; continue }
         $verText = if ($d.Version) { [string]$d.Version } else { "版本读不到" }
         $evidence += "$($d.Path) 版本 $verText$(if ($d.Company) { "（$($d.Company)）" })"
-        $isNpcap = ([string]$d.Company -match "Npcap") -or ([string]$d.Product -match "Npcap")
         $cmp = Compare-VersionText ([string]$d.Version) "4.1.3"
+        $isGenuine = ([string]$d.Company -match "Riverbed|CACE") -and ($null -ne $cmp -and $cmp -le 0)
+        $isNpcap = ([string]$d.Company -match "(?<![A-Za-z])Npcap(?![A-Za-z])") -or ([string]$d.Product -match "(?<![A-Za-z])Npcap(?![A-Za-z])")
+        if ($isGenuine) { continue }
         if ($isNpcap -or ($null -ne $cmp -and $cmp -gt 0)) { $conflicts += $d }
         elseif ($null -eq $cmp) { $unknowns += $d }
     }
@@ -578,6 +596,11 @@ function Invoke-SelfTest {
     Assert-True "无人值守 L3 装软件自动执行" ((Test-ConfirmPolicy "L3" $false $true) -eq "SkipConfirm")
     Assert-True "无人值守 L4 需手动跳过" ((Test-ConfirmPolicy "L4" $false $true) -eq "SkipManual")
     Assert-True "无人值守不改变 Auto 语义" ((Test-ConfirmPolicy "L2" $true $false) -eq "MustConfirm")
+    # 修复范围：只修阻断项，通过不重跑、警告仅提示
+    $planNone = Get-FixPlan @([PSCustomObject]@{ Status = "Pass" }, [PSCustomObject]@{ Status = "Warn" }, [PSCustomObject]@{ Status = "Unknown" })
+    Assert-True "修复范围 全通过+警告无可修项" (-not $planNone.HasFixable -and $planNone.Warns.Count -eq 1)
+    $planSome = Get-FixPlan @([PSCustomObject]@{ Status = "Pass" }, [PSCustomObject]@{ Status = "Warn" }, [PSCustomObject]@{ Status = "AutoFix" }, [PSCustomObject]@{ Status = "NeedInstall" }, [PSCustomObject]@{ Status = "Manual" })
+    Assert-True "修复范围 只含L1L3不含通过警告手动" ($planSome.HasFixable -and $planSome.Fixable.Count -eq 2 -and $planSome.Manuals.Count -eq 1)
     # 状态续跑
     $st = New-StateObject "Original" @("vbs")
     Assert-True "状态 新建待重启" ($st.PendingReboot -eq $true -and $st.Route -eq "Original")
@@ -635,6 +658,14 @@ function Invoke-SelfTest {
     Assert-True "WinPcap冲突 证据含路径与版本" ($pcapConflict.Evidence -match "SysWOW64" -and $pcapConflict.Evidence -match "5\.1\.60\.1129")
     Assert-True "WinPcap冲突 真 4.1.3 判通过" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\packet.dll"; Exists = $true; Version = "4.1.3.0"; Company = ""; Product = "" })).Verdict -eq "Pass")
     Assert-True "WinPcap冲突 真机 4.1.0.2980 不误判" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\System32\wpcap.dll"; Exists = $true; Version = "4.1.0.2980"; Company = ""; Product = "" })).Verdict -eq "Pass")
+    # 真机样本（浩平 2026-12-17 截图）：4 个 DLL 全是真 WinPcap 4.1.0.2980 Riverbed，
+    # 产品名 WinPcap 含子串 nPcap，v7.4.0 裸 -match "Npcap" 误判 4 个冲突——必须判通过
+    $realDlls = @("SysWOW64\packet.dll", "SysWOW64\wpcap.dll", "System32\packet.dll", "System32\wpcap.dll") | ForEach-Object {
+        [PSCustomObject]@{ Path = "C:\Windows\$_"; Exists = $true; Version = "4.1.0.2980"; Company = "Riverbed Technology, Inc."; Product = "WinPcap" } }
+    $realVerdict = Get-PcapDllVerdict $realDlls
+    Assert-True "WinPcap冲突 真机4DLL 4.1.0.2980 Riverbed 全通过" ($realVerdict.Verdict -eq "Pass" -and $realVerdict.Conflicts.Count -eq 0)
+    Assert-True "WinPcap冲突 CACE 真版判通过" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\packet.dll"; Exists = $true; Version = "4.1.0.1753"; Company = "CACE Technologies"; Product = "WinPcap" })).Verdict -eq "Pass")
+    Assert-True "WinPcap冲突 Npcap 5.1.60 带公司名判冲突" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\packet.dll"; Exists = $true; Version = "5.1.60.1129"; Company = "Npcap Project"; Product = "Npcap" })).Verdict -eq "Conflict")
     Assert-True "WinPcap冲突 Npcap 公司名低版本也判冲突" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\System32\packet.dll"; Exists = $true; Version = "1.0.0.1"; Company = "Npcap Project"; Product = "Npcap" })).Verdict -eq "Conflict")
     Assert-True "WinPcap冲突 版本读不到判未知" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\wpcap.dll"; Exists = $true; Version = ""; Company = ""; Product = "" })).Verdict -eq "Unknown")
     Assert-True "WinPcap冲突 无 DLL 判通过" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\packet.dll"; Exists = $false; Version = ""; Company = ""; Product = "" })).Verdict -eq "Pass")
@@ -1345,10 +1376,10 @@ function Show-L4Guidance {
     }
     foreach ($c in @($Checks | Where-Object { $_.Status -eq "Warn" })) {
         Write-Log ""
-        Write-Log "---- [警告 L4 · 不自动处理] $($c.Name) ----" "DarkYellow"
+        Write-Log "---- [警告 · 仅提示，不处理] $($c.Name) ----" "DarkYellow"
         Write-Log " 证据：$($c.Evidence)"
         Write-Log " 办法：$($c.Action)"
-        Write-Log " （警告不计阻断、不影响档位；无人值守不处理此项，已在报告中列明。）" "DarkYellow"
+        Write-Log " （警告项仅提示，不处理：不计阻断、不影响档位，已在报告中列明。）" "DarkYellow"
     }
     foreach ($c in @($Checks | Where-Object { $_.Status -eq "Manual" })) {
         Write-Log ""
@@ -1464,11 +1495,12 @@ Write-Log "当前路线：$Route"
 $checks = Invoke-SelfCheck $Route
 $tier = Show-CheckTable $checks
 Write-AutoFixReport $checks $Route $tier
-if (-not $SkipDoctor) {
+$plan0 = Get-FixPlan $checks
+if (-not $SkipDoctor -and ($CheckOnly -or $plan0.HasFixable)) {
     $doctor = Join-Path $script:ToolDir "eNSP-Doctor.ps1"
     if (Test-Path $doctor) {
         Write-Log ""
-        Write-Log "复用检测 v1.9.0 生成完整报告（只读）..." "Cyan"
+        Write-Log "复用检测 v1.9.1 生成完整报告（只读）..." "Cyan"
         try {
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $doctor -ReportDir $script:ReportDir | Out-Null
             Write-Log "完整检测报告已生成到 reports\（eNSP-Doctor-*.html/json）。"
@@ -1481,6 +1513,24 @@ if ($CheckOnly) {
     Write-Log "只自查模式结束。修复：去掉 -CheckOnly 重跑，按 L1>L3>L2>L4 分级确认执行。"
     exit ($tier - 1)
 }
+
+# 修复范围：只修应该修的。通过项不重跑不重装；警告项仅提示，不处理。
+$plan = Get-FixPlan $checks
+if ($plan.Warns.Count -gt 0) {
+    Write-Log "警告项仅提示，不处理（无影响、不降档）：$(@($plan.Warns | ForEach-Object { $_.Name }) -join '、')" "DarkYellow"
+}
+if (-not $plan.HasFixable) {
+    Write-Log ""
+    if ($plan.Manuals.Count -gt 0) {
+        Write-Log "无需自动修复：没有可自动修的阻断项（通过项不重跑）。剩 $($plan.Manuals.Count) 项需手动，按自查表办法处理。" "Green"
+        Show-L4Guidance $checks
+    } else {
+        Write-Log "无需修复：自查无阻断项，通过项不重跑、警告项仅提示。一键修复到此结束，不空跑。" "Green"
+    }
+    if ($resumeAction -eq "ResumeAfterReboot") { Clear-Resume }
+    exit ($tier - 1)
+}
+Write-Log "本轮只修 $($plan.Fixable.Count) 项阻断：$(@($plan.Fixable | ForEach-Object { $_.Name }) -join '、')（通过项不重跑不重装）" "Cyan"
 
 # 分级修复：L1 -> L3 -> 再查一遍补 L1 -> L2（最后，一次重启）-> L4 说明
 Invoke-L1Fix $checks $Route
