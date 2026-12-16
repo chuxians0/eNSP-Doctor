@@ -121,6 +121,16 @@ dotnet publish src/eNSP-Doctor -c Release -r win-x64 --self-contained -p:Publish
 
 欢迎在 Issues 附自查报告（HTML/JSON）与日志反馈你的机器情况；提 PR 前请看 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
+## 支持一下 ☕
+
+这个工具帮你把 eNSP 救回来了的话，可以请作者喝杯咖啡，多少都是心意。点个 Star ⭐ 也是很大的支持。
+
+<p align="center">
+  <img src="docs/images/wechat-pay.jpg" alt="微信支付" width="260">
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/images/alipay.jpg" alt="支付宝" width="260">
+</p>
+
 ## 免责声明
 
 本工具是社区开源项目，**非华为官方工具，与华为、eNSP 无任何隶属或授权关系**；eNSP、VirtualBox、Wireshark、WinPcap、Npcap 等名称与商标归各自权利人所有。本仓库不包含、不分发 eNSP 本体及上述软件安装包。
