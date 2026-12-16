@@ -1,0 +1,31 @@
+# .NET 构建产物
+[Bb]in/
+[Oo]bj/
+publish/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+TestResults/
+*.trx
+
+# 发布与打包
+*.zip
+installers/*.exe
+installers/*.msi
+
+# eNSP-Doctor 运行产物（报告 / 日志 / 备份 / 状态，含本机信息，不要提交）
+reports/
+logs/
+backup-*/
+state.json
+
+# 编辑器与系统
+.vscode/
+.idea/
+*.swp
+*~
+Thumbs.db
+Desktop.ini
+.DS_Store
