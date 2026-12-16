@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  eNSP 自查 + 自修复一键程序 v6.4.0（v6.3.1 新增 -GuiMode 行协议；v6.4.0 新增 -Unattended 无人值守：确认点自动 YES、需重启自动重启续跑、L4 需手动项跳过并在报告列明；原有交互与 -Auto 行为不变）
+  eNSP 自查 + 自修复一键程序 v6.5.0（v6.3.1 新增 -GuiMode 行协议；v6.4.0 新增 -Unattended 无人值守；v6.5.0 新增蓝屏历史（近30天）警告检测：有蓝屏只警告不降档、无人值守不处理只报告；原有交互与 -Auto 行为不变）
 .DESCRIPTION
   先自查（复用 eNSP-Doctor.ps1 全项报告 + 本脚本的版本矩阵/分级判定），
   再按 L1 低风险自动修 / L2 需重启 / L3 需下载安装 / L4 需手动 分级修复。
@@ -43,7 +43,7 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$script:Version = "6.4.0"
+$script:Version = "6.5.0"
 $script:ToolDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $script:ToolDir) { $script:ToolDir = (Get-Location).Path }
 $script:StateDir = Join-Path $env:ProgramData "eNSP-Doctor"
@@ -165,6 +165,7 @@ function Get-FixLevel {
         "bios-virt"         { return "L4" }
         "ghost-adapter"     { return "L4" }
         "driver-signature"  { return "L4" }
+        "bsod-history"      { return "L4" }
         default             { return "L4" }
     }
 }
@@ -287,6 +288,126 @@ function Get-ProcessVerdict {
     return [PSCustomObject]@{ Verdict = "Clean"; Orphans = @(); VBoxSvcPresent = $hasSvc }
 }
 
+# ================================================================ 蓝屏历史（近30天）
+# 背景真机实锤（2026-12-16 22:48）：原版路线 AR 运行中蓝屏 d1
+# (DRIVER_IRQL_NOT_LESS_OR_EQUAL)，内核加载 VirtualBox 5.2 老驱动
+# VBoxDrv/VBoxNetAdp6/VBoxNetLwf/VBoxUSBMon。原版能跑但老驱动在新版
+# Windows 11 上有偶发兼容性蓝屏风险，自查必须提前告知，不能等蓝了才说。
+# 数据源：System 日志 Microsoft-Windows-WER-SystemErrorReporting Id 1001
+# (BugCheck)。读不到日志判未知，绝不误报无蓝屏；有蓝屏只警告（L4），
+# 不计阻断、不影响一档/二档/三档结论，无人值守不处理、只在报告列明。
+function Get-BugCheckCodeName {
+    param([string]$Code)
+    $names = @{
+        "0x0000000a" = "a IRQL不小于或等于（IRQL_NOT_LESS_OR_EQUAL）"
+        "0x0000001a" = "1a 内存管理（MEMORY_MANAGEMENT）"
+        "0x0000001e" = "1e 内核模式异常未处理（KMODE_EXCEPTION_NOT_HANDLED）"
+        "0x0000003b" = "3b 系统服务异常（SYSTEM_SERVICE_EXCEPTION）"
+        "0x0000004e" = "4e PFN列表损坏（PFN_LIST_CORRUPT）"
+        "0x00000050" = "50 非分页区页面错误（PAGE_FAULT_IN_NONPAGED_AREA）"
+        "0x00000077" = "77 内核栈换入错误（KERNEL_STACK_INPAGE_ERROR）"
+        "0x0000007a" = "7a 内核数据换入错误（KERNEL_DATA_INPAGE_ERROR）"
+        "0x0000007e" = "7e 系统线程异常未处理（SYSTEM_THREAD_EXCEPTION_NOT_HANDLED）"
+        "0x0000009f" = "9f 驱动电源状态失败（DRIVER_POWER_STATE_FAILURE）"
+        "0x000000c2" = "c2 坏池调用方（BAD_POOL_CALLER）"
+        "0x000000d1" = "d1 驱动IRQL不小于或等于（DRIVER_IRQL_NOT_LESS_OR_EQUAL）"
+        "0x000000ef" = "ef 关键进程死亡（CRITICAL_PROCESS_DIED）"
+        "0x000000f4" = "f4 关键对象终止（CRITICAL_OBJECT_TERMINATION）"
+        "0x000000fe" = "fe USB驱动错误（BUGCODE_USB_DRIVER）"
+        "0x00000101" = "101 时钟看门狗超时（CLOCK_WATCHDOG_TIMEOUT）"
+        "0x00000109" = "109 关键结构损坏（CRITICAL_STRUCTURE_CORRUPTION）"
+        "0x00000116" = "116 显卡驱动超时（VIDEO_TDR_FAILURE）"
+        "0x00000119" = "119 显卡调度内部错误（VIDEO_SCHEDULER_INTERNAL_ERROR）"
+        "0x00000124" = "124 硬件不可纠正错误（WHEA_UNCORRECTABLE_ERROR）"
+        "0x00000133" = "133 DPC看门狗违规（DPC_WATCHDOG_VIOLATION）"
+        "0x00000139" = "139 内核安全检查失败（KERNEL_SECURITY_CHECK_FAILURE）"
+    }
+    if ($Code -and $names.ContainsKey($Code.ToLowerInvariant())) { return $names[$Code.ToLowerInvariant()] }
+    return ""
+}
+# 从 BugCheck 事件消息/属性文本提取停止代码（纯函数）：中英文消息都含 0x........
+function ConvertFrom-BugCheckText {
+    param([string]$Text)
+    if (-not $Text) { return $null }
+    $m = [regex]::Match($Text, "0x[0-9a-fA-F]{1,8}\b")
+    if (-not $m.Success) { return $null }
+    $hex = $m.Value.Substring(2).ToLowerInvariant().PadLeft(8, "0")
+    return "0x$hex"
+}
+# 蓝屏判定（纯函数）：读不到=未知；0 次=通过；有=警告（不降档）
+function Get-BsodVerdict {
+    param([bool]$ReadOk, [int]$Count)
+    if (-not $ReadOk) { return "Unknown" }
+    if ($Count -gt 0) { return "Warn" }
+    return "Pass"
+}
+function Get-BsodAdvice {
+    param([string]$RouteName = "")
+    if ($RouteName -eq "Shim") {
+        return "垫片路线用 VirtualBox 7.2 新驱动，蓝屏更可能来自其他驱动（显卡/网卡/杀毒/远程控制虚拟设备等）。用可靠性监视器（Win+R 输入 perfmon /rel）看技术细节，或分析 C:\Windows\Minidump 转储定位模块，更新或回滚嫌疑驱动。本项为警告（L4），不计阻断、不影响档位结论，无人值守不处理、只在报告列明。"
+    }
+    if ($RouteName -eq "Original") {
+        return "这是原版路线的已知风险：VirtualBox 5.2 老驱动（VBoxDrv/VBoxNetAdp6/VBoxNetLwf/VBoxUSBMon，2019 年）在新版 Windows 11 上偶发兼容性蓝屏（2026-12-16 真机 d1 实锤，崩溃时 AR 正在运行）。不用 AR 时及时关设备、勤保存；一周内反复蓝屏就考虑垫片路线（VirtualBox 7.2 新驱动）或 NetLab。本项为警告（L4），不计阻断、不影响档位结论，无人值守不处理、只在报告列明。"
+    }
+    return "原版路线（VirtualBox 5.2 老驱动）在新版 Windows 11 上有偶发兼容性蓝屏已知风险（2026-12-16 真机 d1 实锤，崩溃时 AR 正在运行）：不用 AR 时及时关设备、勤保存，反复蓝屏考虑垫片路线（VirtualBox 7.2 新驱动）或 NetLab；垫片路线下蓝屏更可能来自其他驱动，用可靠性监视器 perfmon /rel 或 Minidump 转储定位。本项为警告（L4），不计阻断、不影响档位结论，无人值守不处理、只在报告列明。"
+}
+# 读近 N 天 BugCheck 事件（只读）。无事件时 Get-WinEvent 抛
+# NoMatchingEventsFound，那是「确实 0 次」不是读不到，必须分开判。
+function Get-BsodHistory {
+    param([int]$Days = 30)
+    $result = [PSCustomObject]@{
+        ReadOk = $false; Count = 0; LatestTime = $null; LatestCode = $null; Error = ""
+    }
+    try {
+        $events = @(Get-WinEvent -FilterHashtable @{
+            LogName = "System"
+            ProviderName = "Microsoft-Windows-WER-SystemErrorReporting"
+            Id = 1001
+            StartTime = (Get-Date).AddDays(-$Days)
+        } -ErrorAction Stop)
+        $result.ReadOk = $true
+        $result.Count = $events.Count
+        if ($events.Count -gt 0) {
+            $latest = $events | Sort-Object TimeCreated -Descending | Select-Object -First 1
+            $result.LatestTime = $latest.TimeCreated
+            $code = ConvertFrom-BugCheckText ([string]$latest.Message)
+            if (-not $code -and $latest.Properties) {
+                foreach ($p in $latest.Properties) {
+                    $code = ConvertFrom-BugCheckText ([string]$p.Value)
+                    if ($code) { break }
+                }
+            }
+            $result.LatestCode = $code
+        }
+    } catch {
+        if ($_.FullyQualifiedErrorId -match "NoMatchingEventsFound" -or
+            $_.Exception.Message -match "No events were found|找不到.*事件|没有.*匹配.*事件") {
+            $result.ReadOk = $true
+            $result.Count = 0
+        } else {
+            $result.Error = $_.Exception.Message
+        }
+    }
+    return $result
+}
+# 蓝屏证据文案（纯函数）：警告计入警告统计、不计阻断、不影响档位
+function Format-BsodEvidence {
+    param($History, [int]$Days = 30)
+    if (-not $History.ReadOk) {
+        return "读不到 System 日志 BugCheck 事件（$($History.Error)），不能当无蓝屏"
+    }
+    if ($History.Count -eq 0) {
+        return "近 $Days 天 System 日志无 BugCheck 记录（WER-SystemErrorReporting 1001）"
+    }
+    $when = if ($History.LatestTime) { ([datetime]$History.LatestTime).ToString("yyyy-MM-dd HH:mm") } else { "时间未知" }
+    $codeText = "停止代码未解析"
+    if ($History.LatestCode) {
+        $name = Get-BugCheckCodeName $History.LatestCode
+        $codeText = if ($name) { "停止代码 $($History.LatestCode)（$name）" } else { "停止代码 $($History.LatestCode)" }
+    }
+    return "近 $Days 天蓝屏 $($History.Count) 次，最近 $when，$codeText；本项计入警告统计，不计阻断、不影响一档结论"
+}
+
 # ================================================================ GuiMode 行协议（v6.3.1，供 Windows GUI 重定向 stdin/stdout 调用）
 # 标记独占 stdout 一行、无颜色码；确认/重启标记后跟单行 JSON，GUI 弹窗后往 stdin 写一行应答。
 # Format-GuiMarker 为纯函数（自测覆盖）：无载荷只输出标记本身，字符串/数字载荷原样跟随，对象载荷转单行 JSON。
@@ -349,6 +470,7 @@ function Invoke-SelfTest {
     Assert-True "分级 VBox 版本 L3" ((Get-FixLevel "vbox-version") -eq "L3")
     Assert-True "分级 BIOS 虚拟化 L4" ((Get-FixLevel "bios-virt") -eq "L4")
     Assert-True "分级 幽灵实例 L4" ((Get-FixLevel "ghost-adapter") -eq "L4")
+    Assert-True "分级 蓝屏历史警告 L4" ((Get-FixLevel "bsod-history") -eq "L4")
     # 确认策略
     Assert-True "确认 -Auto 只跳 L1" ((Test-ConfirmPolicy "L1" $true) -eq "SkipConfirm")
     Assert-True "确认 -Auto 不跳 L2 关VBS" ((Test-ConfirmPolicy "L2" $true) -eq "MustConfirm")
@@ -395,6 +517,22 @@ function Invoke-SelfTest {
     Assert-True "误判3 使用中不列孤儿待杀" ((Get-ProcessVerdict @("eNSP_Client", "VBoxHeadless")).Orphans.Count -eq 0)
     Assert-True "误判4 VBoxSVC 单独存在判干净" ((Get-ProcessVerdict @("VBoxSVC")).Verdict -eq "Clean")
     Assert-True "误判4 VBoxSVC+VBoxHeadless 判残留且待杀名单无 VBoxSVC" (((Get-ProcessVerdict @("VBoxSVC", "VBoxHeadless")).Verdict -eq "Residual") -and ((Get-ProcessVerdict @("VBoxSVC", "VBoxHeadless")).Orphans -notcontains "VBoxSVC"))
+    # 蓝屏历史（v7.3，2026-12-16 22:48 真机 d1 实锤后新增）
+    Assert-True "蓝屏 代码映射 d1 驱动IRQL" ((Get-BugCheckCodeName "0x000000d1") -match "DRIVER_IRQL_NOT_LESS_OR_EQUAL")
+    Assert-True "蓝屏 代码映射大小写不敏感" ((Get-BugCheckCodeName "0X000000D1".ToLowerInvariant()) -match "d1")
+    Assert-True "蓝屏 未知代码映射为空" ((Get-BugCheckCodeName "0x00000abc") -eq "")
+    Assert-True "蓝屏 中文消息提取 d1" ((ConvertFrom-BugCheckText "计算机已经从检测错误后重新启动。检测错误: 0x000000d1 (0x00000000041a1b78, 0x2, 0x0, 0xfffff8033190da90)。") -eq "0x000000d1")
+    Assert-True "蓝屏 英文消息提取并补零" ((ConvertFrom-BugCheckText "The bugcheck was: 0xd1 (0x41a1b78, 0x2, 0x0, 0xfffff8033190da90).") -eq "0x000000d1")
+    Assert-True "蓝屏 无代码文本返回空" ($null -eq (ConvertFrom-BugCheckText "普通事件消息，没有停止代码"))
+    Assert-True "蓝屏 0次判通过" ((Get-BsodVerdict $true 0) -eq "Pass")
+    Assert-True "蓝屏 1次判警告不降档" ((Get-BsodVerdict $true 1) -eq "Warn")
+    Assert-True "蓝屏 多次仍判警告" ((Get-BsodVerdict $true 5) -eq "Warn")
+    Assert-True "蓝屏 读不到日志判未知不误报" ((Get-BsodVerdict $false 0) -eq "Unknown")
+    Assert-True "蓝屏 原版建议含老驱动与垫片出路" ((Get-BsodAdvice "Original") -match "VBoxNetLwf" -and (Get-BsodAdvice "Original") -match "垫片路线")
+    Assert-True "蓝屏 垫片建议指向其他驱动" ((Get-BsodAdvice "Shim") -match "其他驱动")
+    $bsodEv = Format-BsodEvidence ([PSCustomObject]@{ ReadOk = $true; Count = 1; LatestTime = [datetime]"2026-12-16 22:48"; LatestCode = "0x000000d1"; Error = "" })
+    Assert-True "蓝屏 证据含次数时间代码与不降档口径" ($bsodEv -match "蓝屏 1 次" -and $bsodEv -match "2026-12-16 22:48" -and $bsodEv -match "0x000000d1" -and $bsodEv -match "不影响一档")
+    Assert-True "蓝屏 读不到证据不报无蓝屏" ((Format-BsodEvidence ([PSCustomObject]@{ ReadOk = $false; Count = 0; LatestTime = $null; LatestCode = $null; Error = "拒绝访问" })) -match "不能当无蓝屏")
     # v6.3.1 GuiMode 行协议（纯函数）
     $gm = Format-GuiMarker "CONFIRM" ([ordered]@{ level = "L2"; title = "关闭 VBS（需重启）"; what = "写入 `"YES`" 确认与反斜杠 \ 测试"; impact = "WSL2/Docker 暂时不能用"; rollback = "跑 03-回滚恢复VBS.bat" })
     $gmJson = $gm.Substring("@@CONFIRM@@".Length) | ConvertFrom-Json
@@ -465,11 +603,11 @@ function Confirm-Step {
 
 function Add-Check {
     param([string]$Id, [string]$Name, [string]$Status, [string]$Evidence = "", [string]$Action = "")
-    # Status: Pass / AutoFix(L1) / NeedRestart(L2) / NeedInstall(L3) / Manual(L4) / Unknown
+    # Status: Pass / Warn(警告,L4,不降档) / AutoFix(L1) / NeedRestart(L2) / NeedInstall(L3) / Manual(L4) / Unknown
     $level = if ($Status -eq "Pass" -or $Status -eq "Unknown") { "-" } else { Get-FixLevel $Id }
     $null = $script:Checks.Add([PSCustomObject]@{
         Id = $Id; Name = $Name; Status = $Status; Level = $level
-        StatusText = @{ Pass = "通过"; AutoFix = "可自动修"; NeedRestart = "需重启"; NeedInstall = "需下载安装"; Manual = "需手动"; Unknown = "未知" }[$Status]
+        StatusText = @{ Pass = "通过"; Warn = "警告"; AutoFix = "可自动修"; NeedRestart = "需重启"; NeedInstall = "需下载安装"; Manual = "需手动"; Unknown = "未知" }[$Status]
         Evidence = $Evidence; Action = $Action
     })
 }
@@ -793,30 +931,45 @@ function Invoke-SelfCheck {
         Add-Check "ports" "eNSP 端口占用" "AutoFix" ($busyPorts -join ", ") "只报告不杀未知进程；先正常退出 eNSP，仍占用则查 PID 是谁或重启"
     }
 
+    # 蓝屏历史（近30天）：有蓝屏只警告（L4）不降档；读不到判未知不误报
+    $bsod = Get-BsodHistory 30
+    $script:Facts.BsodCount30d = $bsod.Count
+    $script:Facts.BsodLatestTime = if ($bsod.LatestTime) { ([datetime]$bsod.LatestTime).ToString("yyyy-MM-dd HH:mm") } else { "" }
+    $script:Facts.BsodLatestCode = [string]$bsod.LatestCode
+    $bsodVerdict = Get-BsodVerdict $bsod.ReadOk $bsod.Count
+    if ($bsodVerdict -eq "Pass") {
+        Add-Check "bsod-history" "蓝屏历史（近30天）" "Pass" (Format-BsodEvidence $bsod) ""
+    } elseif ($bsodVerdict -eq "Warn") {
+        Add-Check "bsod-history" "蓝屏历史（近30天）" "Warn" (Format-BsodEvidence $bsod) (Get-BsodAdvice $RouteName)
+    } else {
+        Add-Check "bsod-history" "蓝屏历史（近30天）" "Unknown" (Format-BsodEvidence $bsod) "可靠性监视器（Win+R 输入 perfmon /rel）手工看最近 30 天有没有蓝屏（Windows 故障）记录。"
+    }
+
     return $script:Checks
 }
 
 function Show-CheckTable {
     param($Checks)
     Write-Log ""
-    Write-Log "自查结果（通过 / 可自动修 L1 / 需重启 L2 / 需下载安装 L3 / 需手动 L4 / 未知）：" "Cyan"
+    Write-Log "自查结果（通过 / 警告 L4 不降档 / 可自动修 L1 / 需重启 L2 / 需下载安装 L3 / 需手动 L4 / 未知）：" "Cyan"
     foreach ($c in $Checks) {
-        $color = @{ Pass = "Green"; AutoFix = "Yellow"; NeedRestart = "Magenta"; NeedInstall = "Yellow"; Manual = "Red"; Unknown = "Gray" }[$c.Status]
+        $color = @{ Pass = "Green"; Warn = "DarkYellow"; AutoFix = "Yellow"; NeedRestart = "Magenta"; NeedInstall = "Yellow"; Manual = "Red"; Unknown = "Gray" }[$c.Status]
         Write-Log (" [{0}] [{1}] {2} - {3}" -f $c.StatusText, $c.Level, $c.Name, $c.Evidence) $color
         if ($c.Status -ne "Pass" -and $c.Action) { Write-Log "        办法：$($c.Action)" }
     }
     $blocks = @($Checks | Where-Object { $_.Status -in @("NeedRestart", "NeedInstall", "Manual") }).Count
     $auto = @($Checks | Where-Object { $_.Status -eq "AutoFix" }).Count
     $unknown = @($Checks | Where-Object { $_.Status -eq "Unknown" }).Count
+    $warn = @($Checks | Where-Object { $_.Status -eq "Warn" }).Count
     Write-Log ""
     if ($blocks -eq 0 -and $auto -eq 0) {
-        Write-Log "结论：一档 可直接用（静态自查无阻断；仍需开 eNSP 单台 AR 进命令行实测，未知 $unknown 项不算通过）" "Green"
+        Write-Log "结论：一档 可直接用（静态自查无阻断；警告 $warn 项不计阻断、不影响档位，见逐项办法；仍需开 eNSP 单台 AR 进命令行实测，未知 $unknown 项不算通过）" "Green"
         $tierValue = 1
     } elseif ($blocks -le 3) {
-        Write-Log "结论：二档 可修复后用（可自动修 $auto 项，阻断类 $blocks 项，未知 $unknown 项）" "Yellow"
+        Write-Log "结论：二档 可修复后用（可自动修 $auto 项，阻断类 $blocks 项，警告 $warn 项不影响档位，未知 $unknown 项）" "Yellow"
         $tierValue = 2
     } else {
-        Write-Log "结论：三档 阻断较多（$blocks 项），先按分级逐项修；原版路线反复失败时考虑垫片路线或 NetLab" "Red"
+        Write-Log "结论：三档 阻断较多（$blocks 项，警告 $warn 项不影响档位），先按分级逐项修；原版路线反复失败时考虑垫片路线或 NetLab" "Red"
         $tierValue = 3
     }
     if ($GuiMode) { Write-GuiMarker (Format-GuiMarker "TIER" $tierValue) }
@@ -836,7 +989,7 @@ function Write-AutoFixReport {
         $rows = ($Checks | ForEach-Object {
             "<tr><td>$($_.StatusText)</td><td>$($_.Level)</td><td>$([Security.SecurityElement]::Escape($_.Name))</td><td>$([Security.SecurityElement]::Escape($_.Evidence))</td><td>$([Security.SecurityElement]::Escape($_.Action))</td></tr>"
         }) -join "`n"
-        $html = "<!DOCTYPE html><html lang=`"zh-CN`"><head><meta charset=`"utf-8`"><title>eNSP 自查报告 $stamp</title><style>body{font-family:'Microsoft YaHei',sans-serif;margin:24px;line-height:1.6}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d0d7de;padding:8px;text-align:left}</style></head><body><h1>eNSP 自查报告（v6.3.1，路线 $RouteName，结论 $Tier 档）</h1><p>生成 $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')。静态自查不等于 AR 实测通过。</p><table><tr><th>状态</th><th>分级</th><th>项目</th><th>证据</th><th>办法</th></tr>$rows</table></body></html>"
+        $html = "<!DOCTYPE html><html lang=`"zh-CN`"><head><meta charset=`"utf-8`"><title>eNSP 自查报告 $stamp</title><style>body{font-family:'Microsoft YaHei',sans-serif;margin:24px;line-height:1.6}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d0d7de;padding:8px;text-align:left}</style></head><body><h1>eNSP 自查报告（v$($script:Version)，路线 $RouteName，结论 $Tier 档）</h1><p>生成 $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')。静态自查不等于 AR 实测通过。</p><table><tr><th>状态</th><th>分级</th><th>项目</th><th>证据</th><th>办法</th></tr>$rows</table></body></html>"
         $htmlPath = Join-Path $script:ReportDir "autofix-$stamp.html"
         $html | Out-File -LiteralPath $htmlPath -Encoding utf8
         Write-Log "报告已生成：$htmlPath / $jsonPath" "Green"
@@ -1034,6 +1187,13 @@ function Show-L4Guidance {
         Write-Log ""
         Write-Log "==== 无人值守跳过的 L4 需手动项（未修好，需按下面步骤手动处理，报告中已列明）====" "Yellow"
     }
+    foreach ($c in @($Checks | Where-Object { $_.Status -eq "Warn" })) {
+        Write-Log ""
+        Write-Log "---- [警告 L4 · 不自动处理] $($c.Name) ----" "DarkYellow"
+        Write-Log " 证据：$($c.Evidence)"
+        Write-Log " 办法：$($c.Action)"
+        Write-Log " （警告不计阻断、不影响档位；无人值守不处理此项，已在报告中列明。）" "DarkYellow"
+    }
     foreach ($c in @($Checks | Where-Object { $_.Status -eq "Manual" })) {
         Write-Log ""
         Write-Log "---- [L4 需手动] $($c.Name) ----" "Red"
@@ -1152,7 +1312,7 @@ if (-not $SkipDoctor) {
     $doctor = Join-Path $script:ToolDir "eNSP-Doctor.ps1"
     if (Test-Path $doctor) {
         Write-Log ""
-        Write-Log "复用检测 v1.7.2 生成完整报告（只读）..." "Cyan"
+        Write-Log "复用检测 v1.8.0 生成完整报告（只读）..." "Cyan"
         try {
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $doctor -ReportDir $script:ReportDir | Out-Null
             Write-Log "完整检测报告已生成到 reports\（eNSP-Doctor-*.html/json）。"
