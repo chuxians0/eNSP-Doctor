@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  eNSP 环境自动检测程序 v1.7.2（只读，自查自修复 v6.3）
+  eNSP 环境自动检测程序 v1.8.0（只读；v1.8.0 新增蓝屏历史（近30天）警告检测，有蓝屏只警告不降档）
 .DESCRIPTION
   默认严格只读：不改注册表/启动项/防火墙/服务，不安装卸载，不启动虚拟机。
   只读取系统、注册表、服务、网卡、端口、进程与已有日志，生成分级结论、
@@ -25,7 +25,7 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$script:Version = "1.7.2"
+$script:Version = "1.8.0"
 $script:Checks = New-Object System.Collections.ArrayList
 $script:Signatures = New-Object System.Collections.ArrayList
 $script:Plan = New-Object System.Collections.ArrayList
@@ -311,6 +311,126 @@ function Test-SuffixAdapted {
     return (@($BindingNames | Where-Object { $_ -ne $AdapterDesc }).Count -eq 0)
 }
 
+# ================================================================ 蓝屏历史（近30天）
+# 背景真机实锤（2026-12-16 22:48）：原版路线 AR 运行中蓝屏 d1
+# (DRIVER_IRQL_NOT_LESS_OR_EQUAL)，内核加载 VirtualBox 5.2 老驱动
+# VBoxDrv/VBoxNetAdp6/VBoxNetLwf/VBoxUSBMon。原版能跑但老驱动在新版
+# Windows 11 上有偶发兼容性蓝屏风险，自查必须提前告知，不能等蓝了才说。
+# 数据源：System 日志 Microsoft-Windows-WER-SystemErrorReporting Id 1001
+# (BugCheck)。读不到日志判未知，绝不误报无蓝屏；有蓝屏只警告（L4），
+# 不计阻断、不影响一档/二档/三档结论，无人值守不处理、只在报告列明。
+function Get-BugCheckCodeName {
+    param([string]$Code)
+    $names = @{
+        "0x0000000a" = "a IRQL不小于或等于（IRQL_NOT_LESS_OR_EQUAL）"
+        "0x0000001a" = "1a 内存管理（MEMORY_MANAGEMENT）"
+        "0x0000001e" = "1e 内核模式异常未处理（KMODE_EXCEPTION_NOT_HANDLED）"
+        "0x0000003b" = "3b 系统服务异常（SYSTEM_SERVICE_EXCEPTION）"
+        "0x0000004e" = "4e PFN列表损坏（PFN_LIST_CORRUPT）"
+        "0x00000050" = "50 非分页区页面错误（PAGE_FAULT_IN_NONPAGED_AREA）"
+        "0x00000077" = "77 内核栈换入错误（KERNEL_STACK_INPAGE_ERROR）"
+        "0x0000007a" = "7a 内核数据换入错误（KERNEL_DATA_INPAGE_ERROR）"
+        "0x0000007e" = "7e 系统线程异常未处理（SYSTEM_THREAD_EXCEPTION_NOT_HANDLED）"
+        "0x0000009f" = "9f 驱动电源状态失败（DRIVER_POWER_STATE_FAILURE）"
+        "0x000000c2" = "c2 坏池调用方（BAD_POOL_CALLER）"
+        "0x000000d1" = "d1 驱动IRQL不小于或等于（DRIVER_IRQL_NOT_LESS_OR_EQUAL）"
+        "0x000000ef" = "ef 关键进程死亡（CRITICAL_PROCESS_DIED）"
+        "0x000000f4" = "f4 关键对象终止（CRITICAL_OBJECT_TERMINATION）"
+        "0x000000fe" = "fe USB驱动错误（BUGCODE_USB_DRIVER）"
+        "0x00000101" = "101 时钟看门狗超时（CLOCK_WATCHDOG_TIMEOUT）"
+        "0x00000109" = "109 关键结构损坏（CRITICAL_STRUCTURE_CORRUPTION）"
+        "0x00000116" = "116 显卡驱动超时（VIDEO_TDR_FAILURE）"
+        "0x00000119" = "119 显卡调度内部错误（VIDEO_SCHEDULER_INTERNAL_ERROR）"
+        "0x00000124" = "124 硬件不可纠正错误（WHEA_UNCORRECTABLE_ERROR）"
+        "0x00000133" = "133 DPC看门狗违规（DPC_WATCHDOG_VIOLATION）"
+        "0x00000139" = "139 内核安全检查失败（KERNEL_SECURITY_CHECK_FAILURE）"
+    }
+    if ($Code -and $names.ContainsKey($Code.ToLowerInvariant())) { return $names[$Code.ToLowerInvariant()] }
+    return ""
+}
+# 从 BugCheck 事件消息/属性文本提取停止代码（纯函数）：中英文消息都含 0x........
+function ConvertFrom-BugCheckText {
+    param([string]$Text)
+    if (-not $Text) { return $null }
+    $m = [regex]::Match($Text, "0x[0-9a-fA-F]{1,8}\b")
+    if (-not $m.Success) { return $null }
+    $hex = $m.Value.Substring(2).ToLowerInvariant().PadLeft(8, "0")
+    return "0x$hex"
+}
+# 蓝屏判定（纯函数）：读不到=未知；0 次=通过；有=警告（不降档）
+function Get-BsodVerdict {
+    param([bool]$ReadOk, [int]$Count)
+    if (-not $ReadOk) { return "Unknown" }
+    if ($Count -gt 0) { return "Warn" }
+    return "Pass"
+}
+function Get-BsodAdvice {
+    param([string]$RouteName = "")
+    if ($RouteName -eq "Shim") {
+        return "垫片路线用 VirtualBox 7.2 新驱动，蓝屏更可能来自其他驱动（显卡/网卡/杀毒/远程控制虚拟设备等）。用可靠性监视器（Win+R 输入 perfmon /rel）看技术细节，或分析 C:\Windows\Minidump 转储定位模块，更新或回滚嫌疑驱动。本项为警告（L4），不计阻断、不影响档位结论，无人值守不处理、只在报告列明。"
+    }
+    if ($RouteName -eq "Original") {
+        return "这是原版路线的已知风险：VirtualBox 5.2 老驱动（VBoxDrv/VBoxNetAdp6/VBoxNetLwf/VBoxUSBMon，2019 年）在新版 Windows 11 上偶发兼容性蓝屏（2026-12-16 真机 d1 实锤，崩溃时 AR 正在运行）。不用 AR 时及时关设备、勤保存；一周内反复蓝屏就考虑垫片路线（VirtualBox 7.2 新驱动）或 NetLab。本项为警告（L4），不计阻断、不影响档位结论，无人值守不处理、只在报告列明。"
+    }
+    return "原版路线（VirtualBox 5.2 老驱动）在新版 Windows 11 上有偶发兼容性蓝屏已知风险（2026-12-16 真机 d1 实锤，崩溃时 AR 正在运行）：不用 AR 时及时关设备、勤保存，反复蓝屏考虑垫片路线（VirtualBox 7.2 新驱动）或 NetLab；垫片路线下蓝屏更可能来自其他驱动，用可靠性监视器 perfmon /rel 或 Minidump 转储定位。本项为警告（L4），不计阻断、不影响档位结论，无人值守不处理、只在报告列明。"
+}
+# 读近 N 天 BugCheck 事件（只读）。无事件时 Get-WinEvent 抛
+# NoMatchingEventsFound，那是「确实 0 次」不是读不到，必须分开判。
+function Get-BsodHistory {
+    param([int]$Days = 30)
+    $result = [PSCustomObject]@{
+        ReadOk = $false; Count = 0; LatestTime = $null; LatestCode = $null; Error = ""
+    }
+    try {
+        $events = @(Get-WinEvent -FilterHashtable @{
+            LogName = "System"
+            ProviderName = "Microsoft-Windows-WER-SystemErrorReporting"
+            Id = 1001
+            StartTime = (Get-Date).AddDays(-$Days)
+        } -ErrorAction Stop)
+        $result.ReadOk = $true
+        $result.Count = $events.Count
+        if ($events.Count -gt 0) {
+            $latest = $events | Sort-Object TimeCreated -Descending | Select-Object -First 1
+            $result.LatestTime = $latest.TimeCreated
+            $code = ConvertFrom-BugCheckText ([string]$latest.Message)
+            if (-not $code -and $latest.Properties) {
+                foreach ($p in $latest.Properties) {
+                    $code = ConvertFrom-BugCheckText ([string]$p.Value)
+                    if ($code) { break }
+                }
+            }
+            $result.LatestCode = $code
+        }
+    } catch {
+        if ($_.FullyQualifiedErrorId -match "NoMatchingEventsFound" -or
+            $_.Exception.Message -match "No events were found|找不到.*事件|没有.*匹配.*事件") {
+            $result.ReadOk = $true
+            $result.Count = 0
+        } else {
+            $result.Error = $_.Exception.Message
+        }
+    }
+    return $result
+}
+# 蓝屏证据文案（纯函数）：警告计入警告统计、不计阻断、不影响档位
+function Format-BsodEvidence {
+    param($History, [int]$Days = 30)
+    if (-not $History.ReadOk) {
+        return "读不到 System 日志 BugCheck 事件（$($History.Error)），不能当无蓝屏"
+    }
+    if ($History.Count -eq 0) {
+        return "近 $Days 天 System 日志无 BugCheck 记录（WER-SystemErrorReporting 1001）"
+    }
+    $when = if ($History.LatestTime) { ([datetime]$History.LatestTime).ToString("yyyy-MM-dd HH:mm") } else { "时间未知" }
+    $codeText = "停止代码未解析"
+    if ($History.LatestCode) {
+        $name = Get-BugCheckCodeName $History.LatestCode
+        $codeText = if ($name) { "停止代码 $($History.LatestCode)（$name）" } else { "停止代码 $($History.LatestCode)" }
+    }
+    return "近 $Days 天蓝屏 $($History.Count) 次，最近 $when，$codeText；本项计入警告统计，不计阻断、不影响一档结论"
+}
+
 # ------------------------------------------------- 自测（合成数据，不碰系统）
 function Invoke-SelfTest {
     $pass = 0; $fail = 0
@@ -386,6 +506,22 @@ function Invoke-SelfTest {
     Assert-True "误判3 无 Client 孤儿判残留" ((Get-ProcessVerdict @("VBoxHeadless")) -eq "Residual")
     Assert-True "误判4 VBoxSVC 单独存在判干净" ((Get-ProcessVerdict @("VBoxSVC")) -eq "Clean")
     Assert-True "误判4 VBoxSVC+VBoxHeadless 判残留" ((Get-ProcessVerdict @("VBoxSVC", "VBoxHeadless")) -eq "Residual")
+    # 蓝屏历史（v7.3，2026-12-16 22:48 真机 d1 实锤后新增）
+    Assert-True "蓝屏 代码映射 d1 驱动IRQL" ((Get-BugCheckCodeName "0x000000d1") -match "DRIVER_IRQL_NOT_LESS_OR_EQUAL")
+    Assert-True "蓝屏 代码映射大小写不敏感" ((Get-BugCheckCodeName "0X000000D1".ToLowerInvariant()) -match "d1")
+    Assert-True "蓝屏 未知代码映射为空" ((Get-BugCheckCodeName "0x00000abc") -eq "")
+    Assert-True "蓝屏 中文消息提取 d1" ((ConvertFrom-BugCheckText "计算机已经从检测错误后重新启动。检测错误: 0x000000d1 (0x00000000041a1b78, 0x2, 0x0, 0xfffff8033190da90)。") -eq "0x000000d1")
+    Assert-True "蓝屏 英文消息提取并补零" ((ConvertFrom-BugCheckText "The bugcheck was: 0xd1 (0x41a1b78, 0x2, 0x0, 0xfffff8033190da90).") -eq "0x000000d1")
+    Assert-True "蓝屏 无代码文本返回空" ($null -eq (ConvertFrom-BugCheckText "普通事件消息，没有停止代码"))
+    Assert-True "蓝屏 0次判通过" ((Get-BsodVerdict $true 0) -eq "Pass")
+    Assert-True "蓝屏 1次判警告不降档" ((Get-BsodVerdict $true 1) -eq "Warn")
+    Assert-True "蓝屏 多次仍判警告" ((Get-BsodVerdict $true 5) -eq "Warn")
+    Assert-True "蓝屏 读不到日志判未知不误报" ((Get-BsodVerdict $false 0) -eq "Unknown")
+    Assert-True "蓝屏 原版建议含老驱动与垫片出路" ((Get-BsodAdvice "Original") -match "VBoxNetLwf" -and (Get-BsodAdvice "Original") -match "垫片路线")
+    Assert-True "蓝屏 垫片建议指向其他驱动" ((Get-BsodAdvice "Shim") -match "其他驱动")
+    $bsodEv = Format-BsodEvidence ([PSCustomObject]@{ ReadOk = $true; Count = 1; LatestTime = [datetime]"2026-12-16 22:48"; LatestCode = "0x000000d1"; Error = "" })
+    Assert-True "蓝屏 证据含次数时间代码与不降档口径" ($bsodEv -match "蓝屏 1 次" -and $bsodEv -match "2026-12-16 22:48" -and $bsodEv -match "0x000000d1" -and $bsodEv -match "不影响一档")
+    Assert-True "蓝屏 读不到证据不报无蓝屏" ((Format-BsodEvidence ([PSCustomObject]@{ ReadOk = $false; Count = 0; LatestTime = $null; LatestCode = $null; Error = "拒绝访问" })) -match "不能当无蓝屏")
     Write-Host ""
     Write-Host "Doctor 检测 自测汇总：通过 $($script:passCount)，失败 $($script:failCount)"
     if ($script:failCount -gt 0) { Write-Host "失败项集中重列（避免滚屏漏看）：" -ForegroundColor Red; foreach ($fn in $script:failNames) { Write-Host "[FAIL] $fn" -ForegroundColor Red } }
@@ -982,6 +1118,27 @@ function Test-Logs {
     }
 }
 
+# ---------------------------------------------------------------- 检测：蓝屏历史
+function Test-BsodHistory {
+    $bsod = Get-BsodHistory 30
+    $script:Facts.BsodCount30d = $bsod.Count
+    $script:Facts.BsodLatestTime = if ($bsod.LatestTime) { ([datetime]$bsod.LatestTime).ToString("yyyy-MM-dd HH:mm") } else { "" }
+    $script:Facts.BsodLatestCode = [string]$bsod.LatestCode
+    $verdict = Get-BsodVerdict $bsod.ReadOk $bsod.Count
+    if ($verdict -eq "Pass") {
+        Add-Check "bsod-history" "系统" "蓝屏历史（近30天）" "Pass" (Format-BsodEvidence $bsod) `
+            "近 30 天无蓝屏记录。原版路线老驱动仍有偶发蓝屏风险，不用 AR 时关设备、勤保存。" `
+            "System 日志 WER-SystemErrorReporting 1001（只读）"
+    } elseif ($verdict -eq "Warn") {
+        Add-Check "bsod-history" "系统" "蓝屏历史（近30天）" "Warn" (Format-BsodEvidence $bsod) `
+            (Get-BsodAdvice "") "System 日志 WER-SystemErrorReporting 1001（只读）"
+    } else {
+        Add-Check "bsod-history" "系统" "蓝屏历史（近30天）" "Unknown" (Format-BsodEvidence $bsod) `
+            "可靠性监视器（Win+R 输入 perfmon /rel）手工看最近 30 天有没有蓝屏（Windows 故障）记录，不要当无蓝屏。" `
+            "System 日志 WER-SystemErrorReporting 1001（只读）"
+    }
+}
+
 # ---------------------------------------------------------------- 结论与修复计划
 function Get-Verdict {
     $blocks = @($script:Checks | Where-Object { $_.Status -eq "Block" })
@@ -1009,11 +1166,13 @@ function Get-Verdict {
             BlockCount = $blocks.Count; WarnCount = $warns.Count; UnknownCount = $unknowns.Count
         }
     }
-    if ($blocks.Count -eq 0 -and $warns.Count -eq 0 -and $unknowns.Count -le 2) {
+    $tierWarns = @($warns | Where-Object { $_.Id -ne "bsod-history" })
+    $bsodWarn = @($warns | Where-Object { $_.Id -eq "bsod-history" }).Count -gt 0
+    if ($blocks.Count -eq 0 -and $tierWarns.Count -eq 0 -and $unknowns.Count -le 2) {
         return [PSCustomObject]@{
             Tier = 1; Title = "可直接用（静态检测未发现阻断）"
-            Reason = "没有阻断和警告。注意：本程序不启动虚拟机，这不等于已实测 AR 能起；请打开 eNSP 启动一台 AR2220 进入命令行做最后确认。未知项 $($unknowns.Count) 项不算通过，见报告。"
-            BlockCount = 0; WarnCount = 0; UnknownCount = $unknowns.Count
+            Reason = "没有阻断" + $(if ($bsodWarn) { "；蓝屏历史为警告项（不计阻断、不影响档位，见逐项办法）" } else { "和警告" }) + "。注意：本程序不启动虚拟机，这不等于已实测 AR 能起；请打开 eNSP 启动一台 AR2220 进入命令行做最后确认。未知项 $($unknowns.Count) 项不算通过，见报告。"
+            BlockCount = 0; WarnCount = $warns.Count; UnknownCount = $unknowns.Count
         }
     }
     return [PSCustomObject]@{
@@ -1222,6 +1381,7 @@ Test-InstalledApps -UserEnspPath $EnspPath
 Test-HostOnlyAdapter
 Test-PortsAndProcesses
 Test-Logs -ExtraLogPath $LogPath
+Test-BsodHistory
 
 $verdict = Get-Verdict
 Build-RepairPlan $verdict
