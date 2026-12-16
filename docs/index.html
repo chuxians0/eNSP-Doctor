@@ -116,9 +116,43 @@ td b{color:var(--ink)}
 .dl-head .code b{color:var(--ink);background:#f5f5f7;padding:2px 12px;border-radius:8px;letter-spacing:.06em}
 .tag-must{background:rgba(29,185,84,.13);color:#128a3e}
 .tag-opt{background:#f0f0f3;color:var(--gray)}
-.dl-notes{margin:28px auto 0;max-width:860px;color:var(--gray);font-size:15.5px}
-.dl-notes li{margin:8px 0 8px 20px}
-.dl-notes b{color:var(--ink)}
+.dl-notes{margin:28px auto 0;background:var(--card);border:1px solid var(--line);border-radius:24px;
+  padding:30px 34px 26px;box-shadow:0 8px 30px rgba(0,40,80,.07);text-align:left}
+.dl-notes h3{font-size:19px;margin-bottom:20px}
+.dl-steps{display:flex;align-items:flex-start}
+.dl-step{flex:1;text-align:center;position:relative;padding:0 4px}
+.dl-step .dot{width:46px;height:46px;margin:0 auto;border-radius:50%;
+  background:linear-gradient(135deg,#0a84ff,#00a896);color:#fff;font-size:19px;font-weight:700;
+  line-height:46px;position:relative;z-index:2;box-shadow:0 4px 12px rgba(0,113,227,.35)}
+.dl-step.last .dot{background:linear-gradient(135deg,#f56300,#ff9500);box-shadow:0 4px 12px rgba(245,99,0,.35)}
+.dl-step::before{content:"";position:absolute;top:23px;left:-50%;width:100%;height:3px;
+  background:linear-gradient(90deg,#bfe0ff,#9fe8dd);z-index:1}
+.dl-step:first-child::before{display:none}
+.dl-step b{display:block;margin-top:11px;font-size:16px;color:var(--ink)}
+.dl-step span{display:block;margin-top:3px;font-size:13px;color:var(--gray)}
+.dl-step .ver{display:inline-block;margin-top:6px;background:#eef4fb;color:var(--blue);
+  border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
+.dl-cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:26px;align-items:stretch}
+.dl-card{border-radius:18px;padding:20px 22px;height:100%;box-sizing:border-box;margin-top:0}
+.dl-card .ic{font-size:24px}
+.dl-card h4{font-size:16.5px;margin:9px 0 7px}
+.dl-card p{font-size:14px;line-height:1.65;color:#424245}
+.dl-card.warn{background:#fff4e8;border:1.5px solid #ffd9ae}
+.dl-card.warn h4{color:#b34a00}
+.dl-card.route{background:#eef6ff;border:1.5px solid #c4defc}
+.dl-card.route h4{color:#0058b8}
+.dl-card.fix{background:#e9f9f2;border:1.5px solid #b6ecd4}
+.dl-card.fix h4{color:#067a4d}
+.dl-foot-note{margin-top:18px;font-size:13px;color:#86868b;text-align:center}
+@media(max-width:860px){
+  .dl-notes{padding:24px 20px 20px}
+  .dl-steps{flex-direction:column;align-items:stretch;gap:18px}
+  .dl-step{display:flex;align-items:center;gap:14px;text-align:left;padding:0}
+  .dl-step::before{display:none}
+  .dl-step .dot{margin:0;flex:0 0 46px;width:46px;text-align:center}
+  .dl-step b{margin-top:0}
+  .dl-cards{grid-template-columns:1fr}
+}
 table.dl-table{min-width:0}
 table.dl-table th,table.dl-table td{white-space:nowrap}
 table.dl-table td:first-child,table.dl-table td:last-child{white-space:normal;word-break:break-all}
@@ -157,23 +191,29 @@ table.dl-table td:first-child,table.dl-table td:last-child{white-space:normal;wo
   color:#128a3e;background:rgba(29,185,84,.14);padding:2px 10px;border-radius:99px;margin-bottom:8px}
 .faq-fix .fix-box b{color:var(--ink)}
 
-/* 页脚 */
-footer{margin-top:96px;border-top:1px solid var(--line);background:#f5f5f7;padding:64px 0 56px;
-  font-size:13.5px;color:var(--gray)}
-.footer-grid{display:grid;grid-template-columns:1.15fr .75fr 1.6fr;gap:56px;align-items:start}
-@media(max-width:860px){.footer-grid{grid-template-columns:1fr;gap:36px}}
-.footer-brand .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:var(--ink)}
-.footer-brand .logo img{width:30px;height:30px;border-radius:8px}
-.footer-brand .slogan{margin-top:14px;font-size:14.5px;line-height:1.7;max-width:280px}
-.footer-brand .copyright{margin-top:22px;font-size:13px}
-footer h4{font-size:13px;font-weight:800;letter-spacing:.1em;color:var(--ink);margin-bottom:16px}
-footer nav{position:static;background:none;border-bottom:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-.footer-links{display:flex;flex-direction:column;gap:12px;font-size:14.5px}
-.footer-links a{color:var(--gray)}
-.footer-links a:hover{color:var(--blue);text-decoration:none}
-.footer-legal p{margin:0 0 14px;line-height:1.75}
-.footer-legal p:last-child{margin-bottom:0}
-.footer-legal b{color:#48484d}
+/* 页脚（精简深色版） */
+footer{margin-top:96px;background:linear-gradient(160deg,#0b1e33,#0a2e4a 55%,#073b3a);
+  color:#e8f1f8;padding:48px 0 0}
+.footer-top{display:flex;justify-content:space-between;align-items:flex-start;gap:40px;flex-wrap:wrap}
+.footer-brand .logo{display:flex;align-items:center;gap:12px;font-weight:700;font-size:22px;color:#fff}
+.footer-brand .logo img{width:40px;height:40px;border-radius:11px}
+.footer-brand .logo:hover{text-decoration:none}
+.footer-brand .slogan{margin-top:14px;font-size:14.5px;line-height:1.7;color:#a9c2d6;max-width:340px}
+.footer-links{display:flex;gap:14px;padding-top:6px}
+.footer-links a{color:#d6e6f2;font-size:15px;border:1px solid rgba(255,255,255,.28);
+  border-radius:99px;padding:8px 20px}
+.footer-links a:hover{color:#fff;border-color:rgba(255,255,255,.6);text-decoration:none}
+.footer-legal{margin-top:30px;font-size:13px;line-height:1.75;color:#8fb0c8}
+.footer-legal b{color:#cfe4f4}
+.footer-legal a{color:#9fd8ff}
+.footer-bottom{margin-top:28px;border-top:1px solid rgba(255,255,255,.13);padding:18px 0 24px;
+  font-size:13px;color:#7fa6c4}
+.footer-bottom a{color:#9fd8ff}
+@media(max-width:760px){
+  footer{padding-top:40px}
+  .footer-top{flex-direction:column;gap:22px}
+  .footer-links{padding-top:0}
+}
 </style>
 </head>
 <body>
@@ -338,13 +378,25 @@ footer nav{position:static;background:none;border-bottom:none;backdrop-filter:no
         <td><span class="tag tag-opt">可选</span></td><td>Device Guard 就绪检查工具，一般用不上</td></tr>
     </tbody>
   </table></div>
-  <ul class="dl-notes">
-    <li><b>安装顺序：</b>先装三个插件（WinPcap → Wireshark → VirtualBox），<b>eNSP 最后装</b>；装完打开 eNSP-Doctor 点「开始自查」，一档再开 eNSP 放单台 AR 实测。</li>
-    <li><b>不要装 Npcap</b>，它会顶掉 WinPcap，原版路线抓包就废了。</li>
-    <li>走<b>垫片路线</b>（VirtualBox 7.2 + Npcap）的不要下这套老组合，版本矩阵见上方双路线对比。</li>
-    <li>装 WinPcap 若提示已装更新版本，先跑 eNSP-Doctor 自查+一键修复（自动改名冲突 packet.dll）再重装；装 VirtualBox 弹 Python/win32api 错可忽略。</li>
-    <li>网盘链接失效时，VirtualBox / Wireshark 去各自官网下载对应旧版本（5.2.44 / 2.6.6），不要下最新版凑数。</li>
-  </ul>
+  <div class="dl-notes">
+    <h3>安装顺序 · 先插件，eNSP 最后装</h3>
+    <div class="dl-steps">
+      <div class="dl-step"><div class="dot">1</div><div><b>WinPcap</b><span>抓包驱动真版</span><span class="ver">4.1.3</span></div></div>
+      <div class="dl-step"><div class="dot">2</div><div><b>Wireshark</b><span>配套抓包工具</span><span class="ver">win64 2.6.6</span></div></div>
+      <div class="dl-step"><div class="dot">3</div><div><b>VirtualBox</b><span>原版路线虚拟机</span><span class="ver">5.2.44</span></div></div>
+      <div class="dl-step last"><div class="dot">4</div><div><b>eNSP</b><span>本体，最后装</span><span class="ver">1.3.00.100</span></div></div>
+      <div class="dl-step"><div class="dot">✓</div><div><b>开始自查</b><span>一档再放单台 AR 实测</span><span class="ver">eNSP-Doctor</span></div></div>
+    </div>
+    <div class="dl-cards">
+      <div class="dl-card warn"><div class="ic">🚫</div><h4>不要装 Npcap</h4>
+        <p>它会顶掉 WinPcap，原版路线抓包就废了。</p></div>
+      <div class="dl-card route"><div class="ic">🧭</div><h4>走垫片路线？别下这套</h4>
+        <p>VirtualBox 7.2 + Npcap 的不要下老组合，版本矩阵见上方双路线对比。</p></div>
+      <div class="dl-card fix"><div class="ic">🩺</div><h4>装不上先跑自查</h4>
+        <p>WinPcap 提示已装更新版 → 一键修复自动改名冲突 packet.dll 再重装；VirtualBox 弹 Python 错可忽略。</p></div>
+    </div>
+    <p class="dl-foot-note">网盘链接失效时，VirtualBox / Wireshark 去各自官网下对应旧版本（5.2.44 / 2.6.6），不要下最新版凑数。</p>
+  </div>
 </div></section>
 
 
@@ -403,30 +455,19 @@ footer nav{position:static;background:none;border-bottom:none;backdrop-filter:no
 </div></section>
 
 <footer><div class="wrap">
-  <div class="footer-grid">
+  <div class="footer-top">
     <div class="footer-brand">
       <a class="logo" href="#"><img src="icon.png" alt="">eNSP-Doctor</a>
       <p class="slogan">Windows 更新后 eNSP AR 报错 40，自查定位、一键修复。</p>
-      <p class="copyright">eNSP-Doctor © 2026 · <a href="https://github.com/chuxians0/eNSP-Doctor/blob/main/LICENSE">MIT 许可证</a></p>
     </div>
-    <nav class="footer-col" aria-label="页脚链接">
-      <h4>链接</h4>
-      <div class="footer-links">
-        <a href="https://github.com/chuxians0/eNSP-Doctor">GitHub 仓库</a>
-        <a href="https://github.com/chuxians0/eNSP-Doctor/releases">下载 Releases</a>
-        <a href="https://github.com/chuxians0/eNSP-Doctor/blob/main/docs/%E8%B7%AF%E7%BA%BF%E8%AF%B4%E6%98%8E.md">双路线说明</a>
-        <a href="https://github.com/chuxians0/eNSP-Doctor/issues">反馈问题</a>
-      </div>
-    </nav>
-    <div class="footer-legal">
-      <h4>免责声明</h4>
-      <p>本工具是社区开源项目，<b>非华为官方工具，与华为、eNSP 无任何隶属或授权关系</b>；
-        eNSP、VirtualBox、Wireshark、WinPcap、Npcap 等名称与商标归各自权利人所有。</p>
-      <p>本仓库不包含 eNSP 本体及上述软件安装包；安装包下载区为作者网盘分享，版权归各自权利人所有。</p>
-      <p>本工具会修改系统设置（关闭 VBS / HVCI、创建或修改 Host-Only 网卡、改 eNSP 的 .vbox 绑定名等），
-        关闭 VBS 会降低 Windows 安全防护。使用风险自担，建议先创建系统还原点并备份重要数据。</p>
+    <div class="footer-links">
+      <a href="https://github.com/chuxians0/eNSP-Doctor">GitHub</a>
+      <a href="https://github.com/chuxians0/eNSP-Doctor/issues">反馈问题</a>
     </div>
   </div>
+  <p class="footer-legal">社区开源项目，<b>非华为官方工具</b>；本工具会改系统设置（关 VBS 等），风险自担，
+    完整免责见 <a href="https://github.com/chuxians0/eNSP-Doctor#%E5%85%8D%E8%B4%A3%E5%A3%B0%E6%98%8E">README</a>。</p>
+  <div class="footer-bottom">eNSP-Doctor © 2026 · <a href="https://github.com/chuxians0/eNSP-Doctor/blob/main/LICENSE">MIT 许可证</a></div>
 </div></footer>
 
 </body>
