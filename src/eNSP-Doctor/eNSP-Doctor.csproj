@@ -10,8 +10,8 @@
     <Nullable>enable</Nullable>
     <AssemblyName>eNSP-Doctor</AssemblyName>
     <RootNamespace>EnspDoctor</RootNamespace>
-    <Version>7.2.0</Version>
-    <FileVersion>7.2.0.0</FileVersion>
+    <Version>7.3.0</Version>
+    <FileVersion>7.3.0.0</FileVersion>
     <Product>eNSP 自查自修复</Product>
     <Description>eNSP 自查 + 自修复 Windows GUI（内嵌 PowerShell 脚本逻辑）</Description>
     <ApplicationIcon>app.ico</ApplicationIcon>
