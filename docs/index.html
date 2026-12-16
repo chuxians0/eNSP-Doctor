@@ -136,11 +136,44 @@ table.dl-table td:first-child,table.dl-table td:last-child{white-space:normal;wo
   box-shadow:0 12px 38px rgba(0,0,0,.1);display:block}
 .qrs figcaption{margin-top:12px;font-size:14px;color:var(--gray);font-weight:600}
 
+/* 安装期报错 FAQ */
+.faq-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:48px;align-items:stretch}
+@media(max-width:860px){.faq-grid{grid-template-columns:1fr}}
+.faq-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:34px 32px 30px;box-shadow:0 2px 14px rgba(0,0,0,.04);display:flex;flex-direction:column}
+.faq-card .faq-top{display:flex;align-items:flex-start;gap:16px;margin-bottom:18px}
+.faq-card .faq-icon{flex:0 0 auto;width:52px;height:52px;border-radius:15px;display:flex;
+  align-items:center;justify-content:center;font-size:26px}
+.faq-card .faq-no{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--teal);margin-bottom:4px}
+.faq-card h3{font-size:20px;font-weight:700;line-height:1.4}
+.faq-card .faq-body{color:var(--gray);font-size:15.5px;display:flex;flex-direction:column;gap:12px}
+.faq-card .faq-body b{color:var(--ink)}
+.faq-card code{background:#f5f5f7;padding:1px 7px;border-radius:6px;font-size:13.5px;color:var(--ink);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all}
+.faq-fix{margin-top:auto;padding-top:20px}
+.faq-fix .fix-box{background:rgba(29,185,84,.07);border:1px solid rgba(29,185,84,.22);
+  border-radius:14px;padding:16px 18px;font-size:15px;color:#33523d}
+.faq-fix .fix-box .fix-label{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.08em;
+  color:#128a3e;background:rgba(29,185,84,.14);padding:2px 10px;border-radius:99px;margin-bottom:8px}
+.faq-fix .fix-box b{color:var(--ink)}
+
 /* 页脚 */
-footer{margin-top:96px;border-top:1px solid var(--line);background:#f5f5f7;padding:44px 0 52px;
-  font-size:13px;color:var(--gray)}
-footer p{margin:8px 0}
-footer .flinks{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:18px;font-size:14px}
+footer{margin-top:96px;border-top:1px solid var(--line);background:#f5f5f7;padding:64px 0 56px;
+  font-size:13.5px;color:var(--gray)}
+.footer-grid{display:grid;grid-template-columns:1.15fr .75fr 1.6fr;gap:56px;align-items:start}
+@media(max-width:860px){.footer-grid{grid-template-columns:1fr;gap:36px}}
+.footer-brand .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:var(--ink)}
+.footer-brand .logo img{width:30px;height:30px;border-radius:8px}
+.footer-brand .slogan{margin-top:14px;font-size:14.5px;line-height:1.7;max-width:280px}
+.footer-brand .copyright{margin-top:22px;font-size:13px}
+footer h4{font-size:13px;font-weight:800;letter-spacing:.1em;color:var(--ink);margin-bottom:16px}
+footer nav{position:static;background:none;border-bottom:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.footer-links{display:flex;flex-direction:column;gap:12px;font-size:14.5px}
+.footer-links a{color:var(--gray)}
+.footer-links a:hover{color:var(--blue);text-decoration:none}
+.footer-legal p{margin:0 0 14px;line-height:1.75}
+.footer-legal p:last-child{margin-bottom:0}
+.footer-legal b{color:#48484d}
 </style>
 </head>
 <body>
@@ -163,7 +196,7 @@ footer .flinks{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:18px;font-size
   <p class="sub">Windows 更新后 eNSP 启动不了设备？逐项自查卡在哪一步，给出三档结论；
     能自动修的一键无人值守修复，需重启的明确告知、重启后自动续跑。</p>
   <div class="cta">
-    <a class="btn btn-primary" href="https://github.com/chuxians0/eNSP-Doctor/releases/latest/download/eNSP-Doctor.exe">⬇ 下载最新版 EXE</a>
+    <a class="btn btn-primary" href="https://github.com/chuxians0/eNSP-Doctor/releases/latest/download/eNSP-Doctor-v7.4.1.exe">⬇ 下载最新版 EXE</a>
     <a class="btn btn-ghost" href="https://github.com/chuxians0/eNSP-Doctor">在 GitHub 查看源码</a>
   </div>
   <p class="meta">单文件自包含，无需预装 .NET · 当前版本 v7.4.1 · MIT 许可证</p>
@@ -317,15 +350,46 @@ footer .flinks{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:18px;font-size
 
 <section id="faq"><div class="wrap">
   <h2>安装期常见报错</h2>
-  <h3>装 VirtualBox 弹 Python Core / win32api 错误？</h3>
-  <p>装了 Python 但没 pywin32 时，VirtualBox 的 Python 绑定组件找不到 win32api 就会弹这个错，
-    <b>不影响 VirtualBox 与 eNSP 运行</b>，手动装点确定/忽略装完即可。本软件静默安装已用
-    ADDLOCAL 排除 VBoxPython 组件，不会弹；自查「Python 环境」项也会提前警告。</p>
-  <h3>装 WinPcap 提示已装更新版本、装不上？eNSP 也提示未装 WinPcap？</h3>
-  <p>多半装过 Npcap（WinPcap 兼容模式）：SysWOW64\packet.dll 是 Npcap 的（内部版本如 5.1.60.1129），
-    WinPcap 4.1.3 安装器误判已装更新版而中止。<b>eNSP-Doctor 自查「WinPcap 安装冲突」会检出，
-    一键修复自动把冲突 DLL 改名备份为 .old-时间戳</b>（可改回原名还原），之后重装 WinPcap、再装 eNSP。
-    报 npf.sys 写文件错误是驱动被占用：关 Wireshark/eNSP、重启后以管理员重装。</p>
+  <p class="lead">Win10 / 11 装标准组合时最容易撞上的两个弹窗，先说清是什么、要不要管。</p>
+  <div class="faq-grid">
+    <article class="faq-card">
+      <div class="faq-top">
+        <div class="faq-icon" style="background:rgba(0,113,227,.11)">🐍</div>
+        <div>
+          <p class="faq-no">报错 01 · VIRTUALBOX</p>
+          <h3>装 VirtualBox 弹 Python Core / win32api 错误？</h3>
+        </div>
+      </div>
+      <div class="faq-body">
+        <p>装了 Python 但没 pywin32 时，VirtualBox 的 Python 绑定组件找不到 win32api 就会弹这个错。</p>
+        <p><b>不影响 VirtualBox 与 eNSP 运行</b>，手动装点确定 / 忽略装完即可。</p>
+      </div>
+      <div class="faq-fix"><div class="fix-box">
+        <span class="fix-label">软件已处理</span><br>
+        本软件静默安装已用 <code>ADDLOCAL</code> 排除 VBoxPython 组件，<b>不会弹</b>；
+        自查「Python 环境」项也会提前警告。
+      </div></div>
+    </article>
+    <article class="faq-card">
+      <div class="faq-top">
+        <div class="faq-icon" style="background:rgba(245,99,0,.12)">🦈</div>
+        <div>
+          <p class="faq-no">报错 02 · WINPCAP</p>
+          <h3>装 WinPcap 提示已装更新版本、装不上？eNSP 也提示未装 WinPcap？</h3>
+        </div>
+      </div>
+      <div class="faq-body">
+        <p>多半装过 Npcap（WinPcap 兼容模式）：<code>SysWOW64\packet.dll</code> 是 Npcap 的
+          （内部版本如 5.1.60.1129），WinPcap 4.1.3 安装器误判已装更新版而中止。</p>
+        <p>报 <code>npf.sys</code> 写文件错误是驱动被占用：关 Wireshark / eNSP、重启后以管理员重装。</p>
+      </div>
+      <div class="faq-fix"><div class="fix-box">
+        <span class="fix-label">一键自动修</span><br>
+        <b>eNSP-Doctor 自查「WinPcap 安装冲突」会检出，一键修复自动把冲突 DLL
+        改名备份为 .old-时间戳</b>（可改回原名还原），之后重装 WinPcap、再装 eNSP。
+      </div></div>
+    </article>
+  </div>
 </div></section>
 
 <section id="support" class="support"><div class="wrap">
@@ -339,18 +403,30 @@ footer .flinks{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:18px;font-size
 </div></section>
 
 <footer><div class="wrap">
-  <div class="flinks">
-    <a href="https://github.com/chuxians0/eNSP-Doctor">GitHub 仓库</a>
-    <a href="https://github.com/chuxians0/eNSP-Doctor/releases">下载 Releases</a>
-    <a href="https://github.com/chuxians0/eNSP-Doctor/blob/main/docs/%E8%B7%AF%E7%BA%BF%E8%AF%B4%E6%98%8E.md">双路线说明</a>
-    <a href="https://github.com/chuxians0/eNSP-Doctor/issues">反馈问题</a>
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <a class="logo" href="#"><img src="icon.png" alt="">eNSP-Doctor</a>
+      <p class="slogan">Windows 更新后 eNSP AR 报错 40，自查定位、一键修复。</p>
+      <p class="copyright">eNSP-Doctor © 2026 · <a href="https://github.com/chuxians0/eNSP-Doctor/blob/main/LICENSE">MIT 许可证</a></p>
+    </div>
+    <nav class="footer-col" aria-label="页脚链接">
+      <h4>链接</h4>
+      <div class="footer-links">
+        <a href="https://github.com/chuxians0/eNSP-Doctor">GitHub 仓库</a>
+        <a href="https://github.com/chuxians0/eNSP-Doctor/releases">下载 Releases</a>
+        <a href="https://github.com/chuxians0/eNSP-Doctor/blob/main/docs/%E8%B7%AF%E7%BA%BF%E8%AF%B4%E6%98%8E.md">双路线说明</a>
+        <a href="https://github.com/chuxians0/eNSP-Doctor/issues">反馈问题</a>
+      </div>
+    </nav>
+    <div class="footer-legal">
+      <h4>免责声明</h4>
+      <p>本工具是社区开源项目，<b>非华为官方工具，与华为、eNSP 无任何隶属或授权关系</b>；
+        eNSP、VirtualBox、Wireshark、WinPcap、Npcap 等名称与商标归各自权利人所有。</p>
+      <p>本仓库不包含 eNSP 本体及上述软件安装包；安装包下载区为作者网盘分享，版权归各自权利人所有。</p>
+      <p>本工具会修改系统设置（关闭 VBS / HVCI、创建或修改 Host-Only 网卡、改 eNSP 的 .vbox 绑定名等），
+        关闭 VBS 会降低 Windows 安全防护。使用风险自担，建议先创建系统还原点并备份重要数据。</p>
+    </div>
   </div>
-  <p>本工具是社区开源项目，<b>非华为官方工具，与华为、eNSP 无任何隶属或授权关系</b>；
-    eNSP、VirtualBox、Wireshark、WinPcap、Npcap 等名称与商标归各自权利人所有。
-    本仓库不包含 eNSP 本体及上述软件安装包；安装包下载区为作者网盘分享，版权归各自权利人所有。</p>
-  <p>本工具会修改系统设置（关闭 VBS / HVCI、创建或修改 Host-Only 网卡、改 eNSP 的 .vbox 绑定名等），
-    关闭 VBS 会降低 Windows 安全防护。使用风险自担，建议先创建系统还原点并备份重要数据。</p>
-  <p>eNSP-Doctor © 2026 · <a href="https://github.com/chuxians0/eNSP-Doctor/blob/main/LICENSE">MIT 许可证</a></p>
 </div></footer>
 
 </body>
