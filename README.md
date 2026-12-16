@@ -5,13 +5,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-blue.svg)](#快速开始)
 [![.NET](https://img.shields.io/badge/.NET-8.0-purple.svg)](#构建方法)
-[![Version](https://img.shields.io/badge/Version-v7.4.0-orange.svg)](#已验证--未验证如实)
+[![Version](https://img.shields.io/badge/Version-v7.4.1-orange.svg)](#已验证--未验证如实)
 
 eNSP 已多年停更，Windows 11 每次大更新都可能让它启动不了设备（AR 报错误 40 最常见）。eNSP-Doctor 把排查经验做成一个程序：**逐项自查**你的电脑卡在哪一步，给出三档结论；能自动修的**一键无人值守修复**，需重启的明确告知并在重启后自动续跑，修不了的给出明确的手动步骤。不用再翻论坛逐个试。
 
 ![eNSP-Doctor 主界面](docs/images/main-ui.png)
 
-*主界面示意（v7.4.0 布局）：一档结论、通过/警告/阻断/未知统计、逐项自查列表、原版/垫片路线切换。*
+*主界面示意（v7.4.1 布局）：一档结论、通过/警告/阻断/未知统计、逐项自查列表、原版/垫片路线切换。*
 
 ## 实测效果
 
