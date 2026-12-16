@@ -1,4 +1,4 @@
-eNSP 自查自修复 Windows 版 v7.3 使用说明
+eNSP 自查自修复 Windows 版 v7.4 使用说明
 ========================================
 
 1. 双击 eNSP-Doctor.exe，UAC 弹窗选「是」（修复关 VBS/建虚拟网卡/装组件需要管理员权限）。
@@ -21,3 +21,9 @@ eNSP 自查自修复 Windows 版 v7.3 使用说明
 单文件自包含 EXE（约 69 MB），无需预装 .NET；Windows 10/11 x64。
 
 双路线（原版/垫片）说明：程序内「版本矩阵与路线说明」页签有双路线卡；仓库 docs/路线说明.md 有详解。
+
+v7.4 新增：WinPcap 安装冲突检测与自动处理——装过 Npcap 时 packet.dll 冒充新版
+WinPcap，导致 WinPcap 4.1.3 提示已装更新版本装不上、eNSP 提示未装 WinPcap；
+自查会检出，一键修复 L1 自动把冲突 DLL 改名备份为 .old-时间戳（改回原名可还原），
+之后重装 WinPcap 再装 eNSP。VirtualBox 静默安装已跳过 Python 组件，不再报
+Python Core/win32api 找不到 pywin32 的错（手动装弹此错可忽略，不影响 eNSP）。
