@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  eNSP 环境自动检测程序 v1.9.0（只读；v1.8.0 新增蓝屏历史警告检测；v1.9.0 新增 WinPcap 安装冲突 DLL 与 Python 环境检测）
+  eNSP 环境自动检测程序 v1.9.1（只读；v1.8.0 新增蓝屏历史警告检测；v1.9.0 新增 WinPcap 安装冲突 DLL 与 Python 环境检测）
 .DESCRIPTION
   默认严格只读：不改注册表/启动项/防火墙/服务，不安装卸载，不启动虚拟机。
   只读取系统、注册表、服务、网卡、端口、进程与已有日志，生成分级结论、
@@ -25,7 +25,7 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$script:Version = "1.9.0"
+$script:Version = "1.9.1"
 $script:Checks = New-Object System.Collections.ArrayList
 $script:Signatures = New-Object System.Collections.ArrayList
 $script:Plan = New-Object System.Collections.ArrayList
@@ -330,7 +330,9 @@ function Compare-VersionText {
     }
     return 0
 }
-# 冲突判定（纯函数）：版本 >4.1.3 或公司/产品名含 Npcap = 冲突；存在但版本读不到 = 未知；其余通过
+# 冲突判定（纯函数）：只有 Npcap 特征（公司/产品名为独立词 Npcap）或版本 >4.1.3
+# 才算冲突；真 WinPcap（Riverbed/CACE，版本 <=4.1.3，含真机 4.1.0.2980）一律通过。
+# 注意 "WinPcap" 含子串 "nPcap"，绝不能用 -match "Npcap" 裸匹配（v7.4.0 真机误判根因）。
 function Get-PcapDllVerdict {
     param($Dlls)
     $conflicts = @(); $unknowns = @(); $evidence = @()
@@ -338,8 +340,10 @@ function Get-PcapDllVerdict {
         if (-not $d.Exists) { $evidence += "$($d.Path)=无"; continue }
         $verText = if ($d.Version) { [string]$d.Version } else { "版本读不到" }
         $evidence += "$($d.Path) 版本 $verText$(if ($d.Company) { "（$($d.Company)）" })"
-        $isNpcap = ([string]$d.Company -match "Npcap") -or ([string]$d.Product -match "Npcap")
         $cmp = Compare-VersionText ([string]$d.Version) "4.1.3"
+        $isGenuine = ([string]$d.Company -match "Riverbed|CACE") -and ($null -ne $cmp -and $cmp -le 0)
+        $isNpcap = ([string]$d.Company -match "(?<![A-Za-z])Npcap(?![A-Za-z])") -or ([string]$d.Product -match "(?<![A-Za-z])Npcap(?![A-Za-z])")
+        if ($isGenuine) { continue }
         if ($isNpcap -or ($null -ne $cmp -and $cmp -gt 0)) { $conflicts += $d }
         elseif ($null -eq $cmp) { $unknowns += $d }
     }
@@ -620,6 +624,14 @@ function Invoke-SelfTest {
     Assert-True "WinPcap冲突 证据含路径与版本" ($pcapConflict.Evidence -match "SysWOW64" -and $pcapConflict.Evidence -match "5\.1\.60\.1129")
     Assert-True "WinPcap冲突 真 4.1.3 判通过" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\packet.dll"; Exists = $true; Version = "4.1.3.0"; Company = ""; Product = "" })).Verdict -eq "Pass")
     Assert-True "WinPcap冲突 真机 4.1.0.2980 不误判" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\System32\wpcap.dll"; Exists = $true; Version = "4.1.0.2980"; Company = ""; Product = "" })).Verdict -eq "Pass")
+    # 真机样本（浩平 2026-12-17 截图）：4 个 DLL 全是真 WinPcap 4.1.0.2980 Riverbed，
+    # 产品名 WinPcap 含子串 nPcap，v7.4.0 裸 -match "Npcap" 误判 4 个冲突——必须判通过
+    $realDlls = @("SysWOW64\packet.dll", "SysWOW64\wpcap.dll", "System32\packet.dll", "System32\wpcap.dll") | ForEach-Object {
+        [PSCustomObject]@{ Path = "C:\Windows\$_"; Exists = $true; Version = "4.1.0.2980"; Company = "Riverbed Technology, Inc."; Product = "WinPcap" } }
+    $realVerdict = Get-PcapDllVerdict $realDlls
+    Assert-True "WinPcap冲突 真机4DLL 4.1.0.2980 Riverbed 全通过" ($realVerdict.Verdict -eq "Pass" -and $realVerdict.Conflicts.Count -eq 0)
+    Assert-True "WinPcap冲突 CACE 真版判通过" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\packet.dll"; Exists = $true; Version = "4.1.0.1753"; Company = "CACE Technologies"; Product = "WinPcap" })).Verdict -eq "Pass")
+    Assert-True "WinPcap冲突 Npcap 5.1.60 带公司名判冲突" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\packet.dll"; Exists = $true; Version = "5.1.60.1129"; Company = "Npcap Project"; Product = "Npcap" })).Verdict -eq "Conflict")
     Assert-True "WinPcap冲突 Npcap 公司名低版本也判冲突" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\System32\packet.dll"; Exists = $true; Version = "1.0.0.1"; Company = "Npcap Project"; Product = "Npcap" })).Verdict -eq "Conflict")
     Assert-True "WinPcap冲突 版本读不到判未知" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\wpcap.dll"; Exists = $true; Version = ""; Company = ""; Product = "" })).Verdict -eq "Unknown")
     Assert-True "WinPcap冲突 无 DLL 判通过" ((Get-PcapDllVerdict @([PSCustomObject]@{ Path = "C:\Windows\SysWOW64\packet.dll"; Exists = $false; Version = ""; Company = ""; Product = "" })).Verdict -eq "Pass")
