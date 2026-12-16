@@ -1,0 +1,15 @@
+name: Upload historical release assets
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload assets to historical releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v6.3.0 archive/ensp-autofix-v6.3.zip --clobber
+          gh release upload v7.0.0 archive/ensp-doctor-v7.0-source.zip --clobber
