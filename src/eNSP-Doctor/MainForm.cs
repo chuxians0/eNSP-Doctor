@@ -28,6 +28,7 @@ internal sealed class MainForm : Form
     private readonly Label _heroTitle = new();
     private readonly Label _heroSub = new();
     private readonly Label _statPass = new();
+    private readonly Label _statWarn = new();
     private readonly Label _statBlock = new();
     private readonly Label _statUnknown = new();
     private readonly TabLabel _tabCheck = new();
@@ -162,7 +163,7 @@ internal sealed class MainForm : Form
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 330));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 360));
 
         _badge.Width = 80;
         _badge.Height = 80;
@@ -191,6 +192,7 @@ internal sealed class MainForm : Form
             WrapContents = false, BackColor = Color.White,
         };
         stats.Controls.Add(MakeStat(_statPass, "通过", GreenDark));
+        stats.Controls.Add(MakeStat(_statWarn, "警告", Orange));
         stats.Controls.Add(MakeStat(_statBlock, "阻断", Ink));
         stats.Controls.Add(MakeStat(_statUnknown, "未知", Ink));
         layout.Controls.Add(stats, 2, 0);
@@ -203,30 +205,30 @@ internal sealed class MainForm : Form
     {
         var box = new RoundedPanel
         {
-            Width = 96, Height = 96, Radius = 14,
+            Width = 80, Height = 96, Radius = 14,
             FillColor = Color.FromArgb(244, 248, 250),
             BackColor = Color.White,
             BorderColor = Color.FromArgb(225, 234, 239),
-            Margin = new Padding(10, 6, 0, 6),
+            Margin = new Padding(8, 6, 0, 6),
             Padding = new Padding(0, 8, 0, 8),
         };
         var flow = new FlowLayoutPanel
         {
-            Location = new Point(6, 14), Size = new Size(84, 68),
+            Location = new Point(6, 14), Size = new Size(68, 68),
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false, BackColor = Color.FromArgb(244, 248, 250),
         };
         value.Text = "–";
         value.Font = new Font("Microsoft YaHei UI", 20f, FontStyle.Bold);
         value.ForeColor = valueColor;
-        value.Width = 84;
+        value.Width = 68;
         value.Height = 40;
         value.TextAlign = ContentAlignment.MiddleCenter;
         value.Margin = new Padding(0);
         var cap = new Label
         {
             Text = caption, Font = new Font("Microsoft YaHei UI", 9.5f),
-            ForeColor = Muted, Width = 84, Height = 24, TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = Muted, Width = 68, Height = 24, TextAlign = ContentAlignment.MiddleCenter,
             Margin = new Padding(0, 2, 0, 0),
         };
         flow.Controls.Add(value);
@@ -318,7 +320,8 @@ internal sealed class MainForm : Form
             "• eNSP 1.3 最后安装\n\n" +
             "适用人群：只想把原版 eNSP 跑起来做实验/考试，不依赖 WSL2/Docker 的人。\n\n" +
             "代价：必须关 VBS/Hyper-V 并重启，期间 WSL2、Docker、Windows 沙盒暂时不能用；" +
-            "5.2.44 在新版 Windows 11（如 26H2）无官方支持，靠实测可用；可回滚恢复 VBS。\n\n" +
+            "5.2.44 在新版 Windows 11（如 26H2）无官方支持，靠实测可用；可回滚恢复 VBS。" +
+            "另有已知蓝屏风险：5.2 老驱动偶发兼容性蓝屏（真机 d1 实锤），自查「蓝屏历史」会警告（不降档）。\n\n" +
             "本程序支持：自查按此矩阵判定，一键修复无人值守自动处理（含关 VBS 自动重启续跑）。",
             "切换到原版路线", 1), 0, 0);
         cards.Controls.Add(BuildRouteCard(
@@ -329,7 +332,8 @@ internal sealed class MainForm : Form
             "• 不需要 WinPcap；eNSP 1.3 + 垫片\n\n" +
             "适用人群：必须保留 WSL2/Hyper-V、或原版 5.2 驱动已被系统彻底堵死的人。\n\n" +
             "代价：第三方二进制补丁（改 VAR_Plugin.dll、版本伪装），非华为/Oracle 官方，可能被杀毒拦截、" +
-            "后续更新可能失效；Hyper-V 之上单台 AR 启动约 3–5 分钟；未经真机验证。\n\n" +
+            "后续更新可能失效；Hyper-V 之上单台 AR 启动约 3–5 分钟；未经真机验证。" +
+            "换新驱动后蓝屏多为其他驱动所致，自查「蓝屏历史」同样警告并给排查方向。\n\n" +
             "本程序只说明、不自动装垫片。手动：装官方 VirtualBox 7.2.x + eNSP → 只从 " +
             "github.com/lbxaaa/ensp-vbox-shim Releases 取整合包 → 备份 eNSP 目录 → 双击其安装.bat → " +
             "跑其环境检查.bat → 单台 AR 验证；还原用其卸载.bat。",
@@ -343,7 +347,8 @@ internal sealed class MainForm : Form
                    "真正换组件需按 L3 提示卸载旧版、重启、装目标版，不要混装。\n\n" +
                    "修复分级：L1 低风险自动修（Host-Only 网卡/IP、*_Base 绑定名、残留进程）· " +
                    "L2 需重启（关 VBS/HVCI，重启后自动续跑）· L3 需下载安装（目标版本+官方链接）· " +
-                   "L4 需手动（BIOS 虚拟化、幽灵网卡实例、驱动签名；无人值守跳过并在报告列明）。\n\n" +
+                   "L4 需手动（BIOS 虚拟化、幽灵网卡实例、驱动签名；无人值守跳过并在报告列明）；" +
+                   "蓝屏历史（近30天）为警告项：不计阻断、不影响档位，无人值守不处理、只在报告列明。\n\n" +
                    "免责声明：本工具非华为官方工具，与华为/eNSP 无隶属关系；修改系统设置风险自担，每步均有回滚说明。完整双路线详解见仓库 docs/路线说明.md。",
             Font = new Font("Microsoft YaHei UI", 10f), ForeColor = Ink,
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.TopLeft,
@@ -699,9 +704,12 @@ private void FillList(List<CheckItem> checks)
 _listPanel.SuspendLayout();
 _listPanel.Controls.Clear();
 var pass = checks.Count(c => c.Status == "Pass");
+var warn = checks.Count(c => c.Status == "Warn");
 var unknown = checks.Count(c => c.Status == "Unknown");
+// 警告（如蓝屏历史）单独统计：不计阻断、不影响一档结论
 _statPass.Text = pass.ToString();
-_statBlock.Text = (checks.Count - pass - unknown).ToString();
+_statWarn.Text = warn.ToString();
+_statBlock.Text = (checks.Count - pass - warn - unknown).ToString();
 _statUnknown.Text = unknown.ToString();
 
 var y = 0;
@@ -710,6 +718,7 @@ foreach (var c in checks)
 var (symbol, color, tag) = c.Status switch
 {
 "Pass" => ("✓", Green, "通过"),
+"Warn" => ("!", Orange, "警告 · L4"),
 "AutoFix" => ("↻", Blue, "L1 可自动修"),
 "NeedRestart" => ("↻", Orange, "L2 需重启"),
 "NeedInstall" => ("↓", Purple, "L3 需下载安装"),
@@ -793,7 +802,8 @@ $"路线：{routeText}\n\n" +
 "• L2 关 VBS（原版路线需要时）：备份后写入，并自动重启——60 秒倒计时，期间可运行 shutdown /a 取消；" +
 "重启会关闭当前所有程序，请先保存工作。重启后 WSL2/Docker/沙盒暂时不能用\n" +
 "• 重启登录后自动续跑完成剩余修复并生成报告（GUI 不会自动拉起，完成后重新打开本程序自查确认）\n\n" +
-"不会自动做的：L4 需手动项（BIOS 开虚拟化、幽灵网卡实例清理）跳过并在报告中列明，不假装修好。\n\n" +
+"不会自动做的：L4 需手动项（BIOS 开虚拟化、幽灵网卡实例清理）跳过并在报告中列明，不假装修好；" +
+"蓝屏历史警告（原版老驱动已知风险）不自动处理、只在报告列明，不影响档位结论。\n\n" +
 "每步都有备份可回滚：绑定名用 05 还原、VBS 用 03 回滚、软件可卸载+还原点。",
 };
 Controls.Add(body);
