@@ -4,7 +4,7 @@ echo ===== Doctor self-test (42 asserts) =====
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0eNSP-Doctor.ps1" -SelfTest
 set RC1=%ERRORLEVEL%
 echo.
-echo ===== AutoFix self-test (64 asserts) =====
+echo ===== AutoFix self-test (69 asserts) =====
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Invoke-eNSPAutoFix.ps1" -SelfTest
 set RC2=%ERRORLEVEL%
 echo.
