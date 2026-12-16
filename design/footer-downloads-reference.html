@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>eNSP-Doctor 官网页脚+下载区重新设计参考图</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+body{width:1280px;background:#f5f7fa;color:#1d1d1f}
+.label{padding:26px 64px 0;font-size:13px;letter-spacing:.18em;color:#0071e3;font-weight:700}
+h2{padding:6px 64px 0;font-size:34px;letter-spacing:-.02em}
+.sub{padding:8px 64px 22px;color:#6e6e73;font-size:16px}
+/* 下载提醒区 */
+.notes{margin:0 64px;background:#fff;border-radius:24px;padding:30px 34px 26px;box-shadow:0 8px 30px rgba(0,40,80,.07)}
+.notes h3{font-size:19px;margin-bottom:20px}
+.steps{display:flex;align-items:flex-start}
+.step{flex:1;text-align:center;position:relative}
+.step .dot{width:46px;height:46px;margin:0 auto;border-radius:50%;background:linear-gradient(135deg,#0a84ff,#00a896);color:#fff;font-size:19px;font-weight:700;line-height:46px;position:relative;z-index:2;box-shadow:0 4px 12px rgba(0,113,227,.35)}
+.step.last .dot{background:linear-gradient(135deg,#f56300,#ff9500);box-shadow:0 4px 12px rgba(245,99,0,.35)}
+.step::before{content:"";position:absolute;top:23px;left:-50%;width:100%;height:3px;background:linear-gradient(90deg,#bfe0ff,#9fe8dd);z-index:1}
+.step:first-child::before{display:none}
+.step b{display:block;margin-top:11px;font-size:16px}
+.step span{display:block;margin-top:3px;font-size:13px;color:#6e6e73}
+.step .ver{display:inline-block;margin-top:6px;background:#eef4fb;color:#0071e3;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
+.cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:26px}
+.card{border-radius:18px;padding:20px 22px}
+.card .ic{font-size:24px}
+.card h4{font-size:16.5px;margin:9px 0 7px}
+.card p{font-size:14px;line-height:1.65;color:#424245}
+.card.warn{background:#fff4e8;border:1.5px solid #ffd9ae}
+.card.warn h4{color:#b34a00}
+.card.route{background:#eef6ff;border:1.5px solid #c4defc}
+.card.route h4{color:#0058b8}
+.card.fix{background:#e9f9f2;border:1.5px solid #b6ecd4}
+.card.fix h4{color:#067a4d}
+.foot-note{margin-top:18px;font-size:13px;color:#86868b;text-align:center}
+/* 页脚 */
+footer{margin-top:44px;background:linear-gradient(160deg,#0b1e33,#0a2e4a 55%,#073b3a);color:#e8f1f8;padding:52px 64px 0}
+.fgrid{display:grid;grid-template-columns:1.5fr .8fr .8fr 1.4fr;gap:44px}
+.brand{display:flex;align-items:center;gap:13px}
+.brand img{width:46px;height:46px;border-radius:12px}
+.brand b{font-size:24px;color:#fff;letter-spacing:-.01em}
+.slogan{margin-top:16px;font-size:15px;line-height:1.7;color:#a9c2d6;max-width:320px}
+.dlbtn{display:inline-block;margin-top:20px;background:linear-gradient(135deg,#0a84ff,#00a896);color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 26px;border-radius:99px;box-shadow:0 6px 18px rgba(0,150,200,.4)}
+.dlbtn small{display:block;font-weight:400;font-size:11.5px;opacity:.85;margin-top:2px}
+footer h5{font-size:13px;letter-spacing:.14em;color:#7fa6c4;margin-bottom:16px}
+.flinks a{display:block;color:#d6e6f2;text-decoration:none;font-size:15px;margin-bottom:12px}
+.legal p{font-size:12.5px;line-height:1.75;color:#8fb0c8;margin-bottom:10px}
+.legal b{color:#cfe4f4}
+.bottom{margin-top:40px;border-top:1px solid rgba(255,255,255,.13);padding:20px 0 26px;display:flex;justify-content:space-between;font-size:13px;color:#7fa6c4}
+.bottom a{color:#9fd8ff;text-decoration:none}
+</style></head><body>
+
+<p class="label">重新设计 · A</p>
+<h2>下载提醒区</h2>
+<p class="sub">文字墙拆成步骤条 + 三张提示卡，扫一眼就知道顺序和雷区。</p>
+
+<div class="notes">
+  <h3>安装顺序 · 先插件，eNSP 最后装</h3>
+  <div class="steps">
+    <div class="step"><div class="dot">1</div><b>WinPcap</b><span>抓包驱动真版</span><span class="ver">4.1.3</span></div>
+    <div class="step"><div class="dot">2</div><b>Wireshark</b><span>配套抓包工具</span><span class="ver">win64 2.6.6</span></div>
+    <div class="step"><div class="dot">3</div><b>VirtualBox</b><span>原版路线虚拟机</span><span class="ver">5.2.44</span></div>
+    <div class="step last"><div class="dot">4</div><b>eNSP</b><span>本体，最后装</span><span class="ver">1.3.00.100</span></div>
+    <div class="step"><div class="dot">✓</div><b>开始自查</b><span>一档再放单台 AR 实测</span><span class="ver">eNSP-Doctor</span></div>
+  </div>
+  <div class="cards">
+    <div class="card warn"><div class="ic">🚫</div><h4>不要装 Npcap</h4>
+      <p>它会顶掉 WinPcap，原版路线抓包就废了。</p></div>
+    <div class="card route"><div class="ic">🧭</div><h4>走垫片路线？别下这套</h4>
+      <p>VirtualBox 7.2 + Npcap 的不要下老组合，版本矩阵见上方双路线对比。</p></div>
+    <div class="card fix"><div class="ic">🩺</div><h4>装不上先跑自查</h4>
+      <p>WinPcap 提示已装更新版 → 一键修复自动改名冲突 packet.dll 再重装；VirtualBox 弹 Python 错可忽略。</p></div>
+  </div>
+  <p class="foot-note">网盘链接失效时，VirtualBox / Wireshark 去各自官网下对应旧版本（5.2.44 / 2.6.6），不要下最新版凑数。</p>
+</div>
+
+<p class="label" style="margin-top:40px">重新设计 · B</p>
+<h2>页脚</h2>
+<p class="sub">深色分区收尾，品牌+下载按钮、链接列、免责小字分开，底部版权行。</p>
+
+<footer>
+  <div class="fgrid">
+    <div>
+      <div class="brand"><img src="../docs/icon.png" alt=""><b>eNSP-Doctor</b></div>
+      <p class="slogan">Windows 更新后 eNSP AR 报错 40，自查定位、一键修复。</p>
+      <a class="dlbtn" href="#">⬇ 下载最新版 EXE<small>eNSP-Doctor-v7.4.1.exe · 单文件 · 免费开源</small></a>
+    </div>
+    <div><h5>产品</h5><div class="flinks">
+      <a href="#">下载最新版</a><a href="#">历史版本</a><a href="#">安装包下载</a><a href="#">支持一下</a></div></div>
+    <div><h5>资源</h5><div class="flinks">
+      <a href="#">GitHub 仓库</a><a href="#">双路线说明</a><a href="#">安装期报错</a><a href="#">反馈问题</a></div></div>
+    <div class="legal"><h5>免责声明</h5>
+      <p>社区开源项目，<b>非华为官方工具</b>，与华为、eNSP 无隶属或授权关系；各名称与商标归权利人所有，仓库不含 eNSP 本体，安装包为作者网盘分享。</p>
+      <p>本工具会改系统设置（关 VBS/HVCI、Host-Only 网卡、.vbox 绑定名），关 VBS 降低安全防护。风险自担，建议先建还原点、备份数据。</p>
+    </div>
+  </div>
+  <div class="bottom">
+    <span>eNSP-Doctor © 2026 · <a href="#">MIT 许可证</a></span>
+    <span>开源免费 · 帮到你就去 GitHub 点个 Star ⭐</span>
+  </div>
+</footer>
+</body></html>
