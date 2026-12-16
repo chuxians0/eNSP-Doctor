@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>eNSP-Doctor</AssemblyName>
+    <RootNamespace>EnspDoctor</RootNamespace>
+    <Version>7.0.0</Version>
+    <FileVersion>7.0.0.0</FileVersion>
+    <Product>eNSP 自查自修复</Product>
+    <Description>eNSP 自查 + 自修复 Windows GUI（内嵌 PowerShell 脚本逻辑）</Description>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- 单文件自包含发布（dotnet publish 时生效） -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <!-- 内嵌 scripts/ 下的 PowerShell 脚本，首次运行释放到 %ProgramData%\eNSP-Doctor\scripts\ -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\scripts\*.ps1">
+      <Link>scripts\%(Filename)%(Extension)</Link>
+      <LogicalName>scripts/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\scripts\*.bat">
+      <Link>scripts\%(Filename)%(Extension)</Link>
+      <LogicalName>scripts/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\scripts\README-修复步骤.md">
+      <Link>scripts\README-修复步骤.md</Link>
+      <LogicalName>scripts/README-修复步骤.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\scripts\installers\README-放安装包.txt">
+      <Link>scripts\installers\README-放安装包.txt</Link>
+      <LogicalName>scripts/installers/README-放安装包.txt</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+</Project>
