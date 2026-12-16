@@ -9,7 +9,7 @@ namespace EnspDoctor;
 internal static class ScriptHost
 {
     public static string Version =>
-        Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "7.0.0";
+        Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "7.1.0";
 
     /// <summary>%ProgramData%\eNSP-Doctor\scripts</summary>
     public static string ScriptsDir => Path.Combine(
@@ -63,12 +63,13 @@ internal sealed class ScriptRunner
 
     public bool IsRunning => _proc is { HasExited: false };
 
-    public async Task<int> RunAsync(bool checkOnly, string route)
+    public async Task<int> RunAsync(bool checkOnly, string route, bool unattended = false)
     {
         var script = Path.Combine(ScriptHost.ScriptsDir, "Invoke-eNSPAutoFix.ps1");
         var args = new StringBuilder("-GuiMode");
         if (checkOnly) args.Append(" -CheckOnly");
         if (route is "Original" or "Shim") args.Append($" -Route {route}");
+        if (unattended) args.Append(" -Unattended");
         // 用 -Command 设 UTF-8 输出，避免 PS 5.1 重定向时中文乱码；单引号路径转义
         var command = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +
                       $"& '{script.Replace("'", "''")}' {args}";
