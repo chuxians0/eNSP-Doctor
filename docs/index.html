@@ -281,6 +281,8 @@ footer{margin-top:96px;background:linear-gradient(160deg,#0b1e33,#0a2e4a 55%,#07
     <a class="btn btn-ghost" href="https://github.com/chuxians0/eNSP-Doctor">在 GitHub 查看源码</a>
   </div>
   <p class="meta">单文件自包含，无需预装 .NET · 当前版本 v7.4.1 · MIT 许可证</p>
+  <p class="meta">首次运行如弹 SmartScreen「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」即可——
+    当前版本尚未代码签名（已申请 SignPath 免费签名，审核中），详见下方<a href="#downloads">下载说明</a>。</p>
   <div class="shot">
     <img src="images/main-ui.png" alt="eNSP-Doctor 主界面：一档可直接用、通过/警告/阻断/未知统计、逐项自查列表">
     <p class="caption">主界面示意（v7.4.1 布局）：一档结论、统计盒、逐项自查列表、原版 / 垫片路线切换</p>
@@ -389,6 +391,20 @@ footer{margin-top:96px;background:linear-gradient(160deg,#0b1e33,#0a2e4a 55%,#07
   <h2>安装包下载</h2>
   <p class="lead">还没装 eNSP、或组件版本对不上？原版路线的标准组合安装包都在这个百度网盘里，
     照清单下、按顺序装，装完打开 eNSP-Doctor 自查。</p>
+  <div style="max-width:820px;margin:18px auto 0;background:#fff7e6;border:1px solid #ffd591;color:#7a4a00;border-radius:14px;padding:14px 18px;font-size:15px;line-height:1.75;text-align:left">
+    <strong>🛡️ 关于 SmartScreen 提示（未签名说明）：</strong>eNSP-Doctor 当前版本<strong>尚未代码签名</strong>，
+    首次双击 EXE 时 Windows SmartScreen 可能弹出「Windows 已保护你的电脑」。这是未签名新程序的常规提示，
+    点「<strong>更多信息 → 仍要运行</strong>」即可继续。我们已申请
+    <a href="https://github.com/chuxians0/eNSP-Doctor#code-signing-policy">Code signing policy</a>
+    （SignPath Foundation 免费签名），审核通过前请按未签名对待，不要相信任何声称「已签名版」的第三方说法。<br>
+    <strong>只从唯一渠道下载：</strong>本官网与
+    <a href="https://github.com/chuxians0/eNSP-Doctor/releases">GitHub Releases</a>
+    是 eNSP-Doctor 本体的唯一发布渠道（下方网盘放的是 eNSP / VirtualBox 等第三方组件的标准组合安装包）；
+    其他站点、群文件、私聊发送的 EXE 一律不要运行，收费卖本工具的一律是骗子。<br>
+    <strong>校验 SHA-256：</strong>下载后可用 PowerShell 运行
+    <code>Get-FileHash .\eNSP-Doctor-v7.4.1.exe -Algorithm SHA256</code>，
+    与 GitHub Release 页面该文件旁公布的 digest（SHA-256）逐字对比，一致再运行；不一致说明文件被改过或下载损坏，删掉重新从官网/GitHub 下载。
+  </div>
   <div class="dl-head">
     <div>
       <a class="btn btn-primary" href="https://pan.baidu.com/s/1yFaNZYeE5IARGsPz2vSmaw?pwd=wsqj">⬇ 打开百度网盘下载</a>
