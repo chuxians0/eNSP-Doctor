@@ -161,6 +161,32 @@ dotnet publish src/eNSP-Doctor -c Release -r win-x64 --self-contained -p:Publish
   <img src="docs/images/alipay.jpg" alt="支付宝" width="260">
 </p>
 
+## 卸载说明
+
+eNSP-Doctor 是单文件便携程序，没有安装器，不写「已安装的应用」列表。卸载就是删文件，但请注意：**删掉程序不会自动撤销它已经做过的系统修改**（关 VBS、改绑定名等），想恢复请先按下面顺序回滚再删。
+
+1. **先回滚系统修改（如需）**：恢复 VBS 用 `scripts\03-回滚恢复VBS.bat`（管理员运行、输入 `YES`、手动重启）；还原 `.vbox` 绑定名用 `scripts\05-还原Base绑定名.bat`；被改名的冲突 `packet.dll` / `wpcap.dll` 按报告里记录的 `.old-时间戳` 文件名改回原名；L1 创建的 Host-Only 网卡如不再需要，在 VirtualBox「主机网络管理器」里删除。更彻底的回滚可用修复前创建的系统还原点。
+2. **删程序文件**：删除下载的 `eNSP-Doctor-vX.Y.Z.exe`（及同名 zip，如有）。
+3. **删本地数据**：删除 `%ProgramData%\eNSP-Doctor\` 整个文件夹（自查报告、日志、备份、释放的脚本与续跑状态都在这里）。删之前请确认备份不再需要——回滚脚本依赖这里的备份，删了就无法再靠它恢复。
+4. **清续跑残留（如有）**：正常情况下修复完成或取消后，登录续跑计划任务 `eNSP-Doctor-Resume`（或 RunOnce 同名项）会自动移除；若中途删了程序导致残留，在「任务计划程序」里删掉该任务即可。
+5. 本工具通过 L3 下载安装的第三方组件（VirtualBox / Wireshark / WinPcap / Npcap）是独立软件，不随本工具卸载；如需移除，在 Windows「设置 → 应用」里逐个卸载。
+
+## Code signing policy
+
+> **Status: applying.** This project is applying for free code signing through the SignPath Foundation program and has **not been approved yet**. Current release binaries are **unsigned**; nothing in this section should be read as a claim that existing downloads are signed. This section will be updated when the application is decided.
+
+Planned statement upon approval: "Free code signing provided by SignPath.io, certificate by SignPath Foundation" ([SignPath.io](https://about.signpath.io) / [SignPath Foundation](https://signpath.org)).
+
+**Team roles** (single-maintainer project; one person currently holds all three roles):
+
+- **Authors**: [chuxians0](https://github.com/chuxians0) — trusted to modify the source code in this repository without additional review.
+- **Reviewers**: [chuxians0](https://github.com/chuxians0) — reviews every change proposed by people who are not committers (pull requests).
+- **Approvers**: [chuxians0](https://github.com/chuxians0) — approves each signing request and decides whether a release may be code signed.
+
+All team members are required to use multi-factor authentication for both GitHub and SignPath access. Release binaries are built from this repository's source code by GitHub Actions (`.github/workflows/build-windows.yml`); signing, once approved, will only cover this project's own EXE built that way — never third-party installers (VirtualBox, Wireshark, WinPcap, Npcap, eNSP), which remain their vendors' responsibility.
+
+**Privacy policy**: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. In particular: check reports, logs, backups and resume state are written only to the local `%ProgramData%\eNSP-Doctor\` folder and are never uploaded; there is no telemetry and no account. The only network access is the optional L3 repair step, which downloads component installers from their official sources (Oracle / VirtualBox, Wireshark, WinPcap, Npcap) **only after explicit user confirmation** in the confirmation dialog, and only for the components the user approved. System changes (disabling VBS/HVCI, network adapter and binding changes) are announced in that same confirmation before anything is executed, are backed up first, and can be rolled back — see the uninstallation section above.
+
 ## 免责声明
 
 本工具是社区开源项目，**非华为官方工具，与华为、eNSP 无任何隶属或授权关系**；eNSP、VirtualBox、Wireshark、WinPcap、Npcap 等名称与商标归各自权利人所有。本仓库不包含、不分发 eNSP 本体及上述软件安装包。
