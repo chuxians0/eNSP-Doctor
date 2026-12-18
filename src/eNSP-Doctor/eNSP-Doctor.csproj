@@ -12,7 +12,9 @@
     <RootNamespace>EnspDoctor</RootNamespace>
     <Version>7.4.1</Version>
     <FileVersion>7.4.1.0</FileVersion>
-    <Product>eNSP 自查自修复</Product>
+    <Product>eNSP-Doctor</Product>
+    <Company>chuxians0</Company>
+    <Copyright>Copyright (c) 2026 eNSP-Doctor contributors. MIT License.</Copyright>
     <Description>eNSP 自查 + 自修复 Windows GUI（内嵌 PowerShell 脚本逻辑）</Description>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
